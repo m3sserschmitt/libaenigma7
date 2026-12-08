@@ -3,6 +3,7 @@
 #include "TestData.hh"
 
 #include <algorithm>
+#include <cctype>
 
 // Onion layer layout: size (2 bytes, big endian) | envelope( address (32) | inner payload )
 // SealOnion seals keys[0] first, so keys[count - 1] is the outermost layer.
@@ -326,4 +327,64 @@ TEST_CASE(OnionSealWithZeroLayersFails)
     int onionLength = 12345;
     CHECK(!OnionPtr(SealOnion(plaintext, plaintextLen, keys, addresses, 0, onionLength)));
     CHECK(onionLength == -1);
+}
+
+TEST_CASE(OnionSealRejectsMalformedHexAddress)
+{
+    const char *keys[] = {publicKey};
+    std::string valid(address);
+
+    // each replaces the first byte (two characters) of an otherwise valid address
+    for (const char *badPair : {"0x", "0X", "+f", "-1", " f", "f ", "\tf", "g0", "0g", "zz", "\x01\x02"})
+    {
+        std::string bad = badPair + valid.substr(2);
+        REQUIRE(bad.size() == valid.size());
+        const char *addresses[] = {bad.c_str()};
+
+        int onionLength = 0;
+        CHECK(!OnionPtr(SealOnion(plaintext, plaintextLen, keys, addresses, 1, onionLength)));
+        CHECK(onionLength == -1);
+    }
+
+    // a malformed byte in the middle or at the end is rejected as well
+    for (size_t position : {valid.size() / 2, valid.size() - 1})
+    {
+        std::string bad = valid;
+        bad[position] = 'x';
+        const char *addresses[] = {bad.c_str()};
+
+        int onionLength = 0;
+        CHECK(!OnionPtr(SealOnion(plaintext, plaintextLen, keys, addresses, 1, onionLength)));
+        CHECK(onionLength == -1);
+    }
+
+    // the old parser accepted an address made of repeated "0x" prefixes
+    std::string allPrefixes;
+    for (int i = 0; i < ADDRESS_SIZE; i++)
+    {
+        allPrefixes += "0x";
+    }
+    const char *addresses[] = {allPrefixes.c_str()};
+    int onionLength = 0;
+    CHECK(!OnionPtr(SealOnion(plaintext, plaintextLen, keys, addresses, 1, onionLength)));
+    CHECK(onionLength == -1);
+}
+
+TEST_CASE(OnionSealAcceptsUppercaseHexAddress)
+{
+    std::string upper(address);
+    std::transform(upper.begin(), upper.end(), upper.begin(), ::toupper);
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {upper.c_str()};
+
+    int onionLength = 0;
+    OnionPtr sealed(SealOnion(plaintext, plaintextLen, keys, addresses, 1, onionLength));
+    REQUIRE(sealed);
+
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+    int len = 0;
+    const unsigned char *opened = UnsealOnion(ctx.get(), sealed.get(), len);
+    REQUIRE(opened);
+    CHECK(ToBytes(opened, ADDRESS_SIZE) == AddressBytes());
 }

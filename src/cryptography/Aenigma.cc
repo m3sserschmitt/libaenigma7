@@ -4,30 +4,48 @@
 #include <cmath>
 #include <openssl/opensslv.h>
 
-static bool Sha256HexToBytes(const char *sha246Hex, unsigned char *out)
+static int HexDigitValue(char c)
 {
-    try
+    if (c >= '0' and c <= '9')
     {
-        unsigned int stringSize = 2 * ADDRESS_SIZE;
-        if (strlen(sha246Hex) != stringSize)
+        return c - '0';
+    }
+    if (c >= 'a' and c <= 'f')
+    {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' and c <= 'F')
+    {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+// Strict parser: exactly 2 * ADDRESS_SIZE hex digits, nothing else (no prefix, sign or whitespace).
+static bool Sha256HexToBytes(const char *sha256Hex, unsigned char *out)
+{
+    const size_t stringSize = 2 * ADDRESS_SIZE;
+
+    // strnlen bounds the scan, so an unterminated string is not read past one extra character
+    if (strnlen(sha256Hex, stringSize + 1) != stringSize)
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < ADDRESS_SIZE; i++)
+    {
+        int high = HexDigitValue(sha256Hex[2 * i]);
+        int low = HexDigitValue(sha256Hex[2 * i + 1]);
+
+        if (high < 0 or low < 0)
         {
             return false;
         }
 
-        char buffer[3]{0};
-
-        for (int i = 0; i < stringSize; i += 2)
-        {
-            memcpy(buffer, sha246Hex + i, 2);
-            out[i / 2] = static_cast<unsigned char>(std::stoi(buffer, nullptr, 16));
-        }
-
-        return true;
+        out[i] = (unsigned char)((high << 4) | low);
     }
-    catch (const std::exception &e)
-    {
-        return false;
-    }
+
+    return true;
 }
 
 static void EncodeOnionSize(unsigned int size, unsigned char *out)
