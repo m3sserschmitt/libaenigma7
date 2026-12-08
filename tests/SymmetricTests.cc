@@ -137,3 +137,21 @@ TEST_CASE(SymmetricEncryptionAndDecryptionContextsAreNotInterchangeable)
     CHECK(RunCopy(enc.get(), symmetricCiphertext, symmetricCipherLen, out));
     CHECK(out.size() == GetAesGcmCiphertextSize(symmetricCipherLen));
 }
+
+TEST_CASE(SymmetricDecryptionRejectsInputShorterThanIVAndTag)
+{
+    ContextPtr ctx(CreateSymmetricDecryptionContext(symmetricKey));
+    REQUIRE(ctx);
+
+    // every length that cannot hold IV + tag; exact-size heap buffers so ASan sees any over-read
+    for (unsigned int len = 0; len < IV_SIZE + TAG_SIZE; len++)
+    {
+        Bytes input = Pattern(len), out;
+        CHECK(!RunCopy(ctx.get(), input.data(), len, out));
+    }
+
+    // the context must still work afterwards
+    Bytes out;
+    CHECK(RunCopy(ctx.get(), symmetricCiphertext, symmetricCipherLen, out));
+    CHECK(out == ToBytes(plaintext, plaintextLen));
+}

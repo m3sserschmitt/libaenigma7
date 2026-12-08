@@ -25,7 +25,7 @@ const unsigned char *SymmetricEvpCipherContext::readEncryptedData(const Encrypte
 {
     cipherLen = -1;
 
-    if (not in or not in->getData())
+    if (not in or not in->getData() or in->getDataSize() < IV_SIZE + TAG_SIZE)
     {
         return nullptr;
     }
@@ -89,7 +89,8 @@ EncrypterResult *SymmetricEvpCipherContext::encrypt(const EncrypterData *in)
 
 EncrypterResult *SymmetricEvpCipherContext::decrypt(const EncrypterData *in)
 {
-    if (not in or not in->getData())
+    // reject before decryptionAllocateMemory: its size computation is unsigned and would wrap
+    if (not in or not in->getData() or in->getDataSize() < IV_SIZE + TAG_SIZE)
     {
         return this->abort();
     }
