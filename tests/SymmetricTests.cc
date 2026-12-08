@@ -155,3 +155,54 @@ TEST_CASE(SymmetricDecryptionRejectsInputShorterThanIVAndTag)
     CHECK(RunCopy(ctx.get(), symmetricCiphertext, symmetricCipherLen, out));
     CHECK(out == ToBytes(plaintext, plaintextLen));
 }
+
+// RAND_set_rand_method is deprecated in OpenSSL 3 but still supported; it is the simplest way
+// to make RAND_bytes fail on demand
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#include <openssl/rand.h>
+
+static int FailingRandBytes(unsigned char *, int) { return 0; }
+static int FailingRandStatus() { return 0; }
+
+// installs an RNG that always fails for the lifetime of the object
+struct FailingRandomGenerator
+{
+    RAND_METHOD method{};
+    const RAND_METHOD *previous;
+
+    FailingRandomGenerator() : previous(RAND_get_rand_method())
+    {
+        method.bytes = FailingRandBytes;
+        method.status = FailingRandStatus;
+        RAND_set_rand_method(&method);
+    }
+
+    ~FailingRandomGenerator() { RAND_set_rand_method(previous); }
+};
+
+TEST_CASE(SymmetricEncryptionFailsWhenRandomGeneratorFails)
+{
+    ContextPtr ctx(CreateSymmetricEncryptionContext(symmetricKey));
+    REQUIRE(ctx);
+
+    {
+        FailingRandomGenerator failingRng;
+        unsigned char probe[IV_SIZE];
+        REQUIRE(RAND_bytes(probe, IV_SIZE) != 1);
+
+        // without a random IV, encryption must not produce output
+        int outLen = 0;
+        CHECK(!Run(ctx.get(), plaintext, plaintextLen, outLen));
+        CHECK(outLen == -1);
+    }
+
+    // with the RNG restored the same context works again
+    ContextPtr dec(CreateSymmetricDecryptionContext(symmetricKey));
+    REQUIRE(dec);
+    Bytes ciphertext, decrypted;
+    CHECK(RunCopy(ctx.get(), plaintext, plaintextLen, ciphertext));
+    CHECK(RunCopy(dec.get(), ciphertext, decrypted));
+    CHECK(decrypted == ToBytes(plaintext, plaintextLen));
+}
+#pragma GCC diagnostic pop

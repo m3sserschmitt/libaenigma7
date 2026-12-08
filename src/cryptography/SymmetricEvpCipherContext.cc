@@ -52,7 +52,13 @@ EncrypterResult *SymmetricEvpCipherContext::encrypt(const EncrypterData *in)
     this->cleanup();
 
     this->encryptionAllocateMemory(in);
-    this->generateIV();
+
+    // never encrypt without a fresh random IV: the buffer is uninitialised, and a repeated
+    // or predictable GCM nonce breaks both confidentiality and authenticity
+    if (not this->generateIV())
+    {
+        return this->abort();
+    }
 
     if (EVP_EncryptInit_ex((EVP_CIPHER_CTX *)this->getCipherContext(), EVP_aes_256_gcm(), nullptr, (const unsigned char *)this->getKey()->getKeyData(), this->getIV()) != 1)
     {
