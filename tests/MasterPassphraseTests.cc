@@ -125,3 +125,10 @@ TEST_CASE(PersistentMasterPassphrase)
 
     CHECK(RemoveMasterPassphrase());
 }
+
+TEST_CASE(MasterPassphraseNullArgumentsAreRejected)
+{
+    CHECK(!SetMasterPassphraseName(nullptr));
+    CHECK(CreateMasterPassphrase(nullptr) < 0);
+    CHECK(CreatePersistentMasterPassphrase(nullptr) < 0);
+}

@@ -217,3 +217,45 @@ TEST_CASE(OnionSealFailsCleanlyWhenEncryptionFails)
         CHECK(onionLength == -1);
     }
 }
+
+TEST_CASE(OnionSealNullArgumentsFail)
+{
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+    int onionLength = 0;
+
+    CHECK(!OnionPtr(SealOnion(plaintext, plaintextLen, nullptr, addresses, 1, onionLength)));
+    CHECK(onionLength == -1);
+
+    onionLength = 0;
+    CHECK(!OnionPtr(SealOnion(plaintext, plaintextLen, keys, nullptr, 1, onionLength)));
+    CHECK(onionLength == -1);
+
+    onionLength = 0;
+    CHECK(!OnionPtr(SealOnion(nullptr, plaintextLen, keys, addresses, 1, onionLength)));
+    CHECK(onionLength == -1);
+}
+
+TEST_CASE(OnionSealEmptyPayloadRoundTrip)
+{
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+    unsigned char empty[1] = {0};
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    // a null payload with zero length is an empty payload, like for Run
+    for (const unsigned char *payload : {(const unsigned char *)empty, (const unsigned char *)nullptr})
+    {
+        int onionLength = 0;
+        OnionPtr sealed(SealOnion(payload, 0, keys, addresses, 1, onionLength));
+        REQUIRE(sealed);
+        CHECK(onionLength == LayerSize(0));
+
+        int len = 0;
+        const unsigned char *opened = UnsealOnion(ctx.get(), sealed.get(), len);
+        REQUIRE(opened);
+        CHECK(len == ADDRESS_SIZE);
+        CHECK(ToBytes(opened, ADDRESS_SIZE) == AddressBytes());
+    }
+}

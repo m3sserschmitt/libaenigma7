@@ -57,7 +57,11 @@ static bool Seal(const unsigned char *in, unsigned int inLen, const char *key, c
         FreeContext(ctx);
         return false;
     }
-    memcpy(out + ADDRESS_SIZE, in, inLen);
+    // in may be null for an empty payload; memcpy requires a valid pointer even for 0 bytes
+    if (inLen > 0)
+    {
+        memcpy(out + ADDRESS_SIZE, in, inLen);
+    }
 
     const EncrypterResult *result = RunEx(ctx, out, inLen + ADDRESS_SIZE);
 
@@ -79,6 +83,11 @@ static bool Seal(const unsigned char *in, unsigned int inLen, const char *key, c
 #ifndef __ANDROID__
 extern "C" bool SetMasterPassphraseName(const char *name)
 {
+    if (not name)
+    {
+        return false;
+    }
+
     return PrivateKey::setMasterPassphraseName(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE));
 }
 
@@ -94,11 +103,21 @@ extern "C" int SearchMasterPassphrase()
 
 extern "C" int CreateMasterPassphrase(const char *passphrase)
 {
+    if (not passphrase)
+    {
+        return -1;
+    }
+
     return PrivateKey::createMasterPassphrase(passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE));
 }
 
 extern "C" int CreatePersistentMasterPassphrase(const char *passphrase)
 {
+    if (not passphrase)
+    {
+        return -1;
+    }
+
     return PrivateKey::createPersistentMasterPassphrase(passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE));
 }
 
@@ -287,6 +306,13 @@ extern "C" const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned c
 
 extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsigned int plaintextLen, const char **keys, const char **addresses, unsigned int count, int &outLen)
 {
+    // a null payload is only valid as an empty payload
+    if (not keys or not addresses or (not plaintext and plaintextLen > 0))
+    {
+        outLen = -1;
+        return nullptr;
+    }
+
     unsigned char *out = nullptr;
     for (int i = 0; i < count; i++)
     {
