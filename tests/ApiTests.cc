@@ -179,3 +179,50 @@ TEST_CASE(KeyLoadingNeverPromptsForPassphrase)
         std::cerr << "    unexpected stderr output: " << prompted << "\n";
     }
 }
+
+TEST_CASE(NullInputWithNonZeroLengthIsRejected)
+{
+    // a null input pointer with a non-zero length must never be read as (uninitialised) data
+    ContextPtr contexts[] = {
+        ContextPtr(CreateSymmetricEncryptionContext(symmetricKey)),
+        ContextPtr(CreateSymmetricDecryptionContext(symmetricKey)),
+        ContextPtr(CreateAsymmetricEncryptionContext(publicKey)),
+        ContextPtr(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase)),
+        ContextPtr(CreateSignatureContext(privateKey, privateKeyPassphrase)),
+        ContextPtr(CreateVerificationContext(publicKey)),
+    };
+
+    for (ContextPtr &ctx : contexts)
+    {
+        REQUIRE(ctx);
+        for (unsigned int len : {1u, 64u, 300u})
+        {
+            int outLen = 0;
+            CHECK(!Run(ctx.get(), nullptr, len, outLen));
+            CHECK(outLen == -1);
+            CHECK(!RunEx(ctx.get(), nullptr, len));
+        }
+    }
+
+    CHECK(!RunVerification(contexts[5].get(), nullptr, signedDatalen));
+
+    // the contexts must still work afterwards
+    Bytes out;
+    CHECK(RunCopy(contexts[1].get(), symmetricCiphertext, symmetricCipherLen, out));
+    CHECK(out == ToBytes(plaintext, plaintextLen));
+    CHECK(RunVerification(contexts[5].get(), signedData, signedDatalen));
+}
+
+TEST_CASE(NullInputWithZeroLengthIsEmptyInput)
+{
+    ContextPtr enc(CreateSymmetricEncryptionContext(symmetricKey));
+    ContextPtr dec(CreateSymmetricDecryptionContext(symmetricKey));
+    REQUIRE(enc);
+    REQUIRE(dec);
+
+    Bytes ciphertext, decrypted;
+    CHECK(RunCopy(enc.get(), nullptr, 0, ciphertext));
+    CHECK(ciphertext.size() == IV_SIZE + TAG_SIZE);
+    CHECK(RunCopy(dec.get(), ciphertext, decrypted));
+    CHECK(decrypted.empty());
+}

@@ -53,6 +53,13 @@ public:
 
     bool setInput(const unsigned char *data, unsigned int dataLen)
     {
+        // EncrypterData allocates dataLen bytes even for null data, so a null pointer with a
+        // non-zero length would be processed as uninitialised memory; null with 0 is empty input
+        if (data == nullptr and dataLen > 0)
+        {
+            return false;
+        }
+
         if (notNullCryptoMachine())
         {
             this->cryptoMachine->setInput(data, dataLen);
