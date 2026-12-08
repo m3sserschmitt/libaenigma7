@@ -58,6 +58,18 @@ private:
         this->allocateTag();
     }
 
+    /**
+     * @brief Check that the input is large enough to hold an envelope header and tag
+     * (encrypted key + IV + tag). Fails if the key is not loaded, as its size is then unknown.
+     */
+    [[nodiscard]] bool hasEnvelopeMinimumSize(const EncrypterData *in) const
+    {
+        int keySize = this->getKeySize();
+        return in and in->getData() and keySize > 0 and
+               in->getDataSize() >= (unsigned int)keySize + IV_SIZE + TAG_SIZE;
+    }
+
+    // callers must check hasEnvelopeMinimumSize first: the size computation is unsigned and would wrap
     void openEnvelopeAllocateMemory(const EncrypterData *in)
     {
         unsigned int outBufferSize = in->getDataSize() - this->getKeySize() - IV_SIZE - TAG_SIZE;

@@ -27,7 +27,7 @@ const unsigned char *AsymmetricEvpCipherContext::readEnvelope(const EncrypterDat
 {
     cipherLen = -1;
 
-    if (not in or not in->getData())
+    if (not this->hasEnvelopeMinimumSize(in))
     {
         return nullptr;
     }
@@ -47,7 +47,7 @@ const unsigned char *AsymmetricEvpCipherContext::readEnvelope(const EncrypterDat
 
 EncrypterResult *AsymmetricEvpCipherContext::decrypt(const EncrypterData *in)
 {
-    if (not in or not in->getData())
+    if (not this->hasEnvelopeMinimumSize(in))
     {
         return this->abort();
     }

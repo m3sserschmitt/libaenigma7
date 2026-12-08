@@ -188,3 +188,33 @@ TEST_CASE(AsymmetricContextUsableAfterFailure)
     CHECK(RunCopy(dec.get(), asymmetricCiphertext, asymmetricCipherLen, out));
     CHECK(out == ToBytes(plaintext, plaintextLen));
 }
+
+TEST_CASE(AsymmetricDecryptionRejectsInputShorterThanEnvelopeHeader)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    // every length that cannot hold encrypted key + IV + tag; exact-size heap buffers so ASan sees any over-read
+    for (unsigned int len = 0; len < EncryptedKeySize + IV_SIZE + TAG_SIZE; len++)
+    {
+        Bytes input = Pattern(len), out;
+        CHECK(!RunCopy(ctx.get(), input.data(), len, out));
+    }
+
+    // the context must still work afterwards
+    Bytes out;
+    CHECK(RunCopy(ctx.get(), asymmetricCiphertext, asymmetricCipherLen, out));
+    CHECK(out == ToBytes(plaintext, plaintextLen));
+}
+
+TEST_CASE(AsymmetricDecryptionWithInvalidKeyRejectsAnyInput)
+{
+    // the key fails to load, so its size is unknown (-1); no length may be trusted
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(invalidPrivateKey, privateKeyPassphrase));
+
+    for (unsigned int len : {0u, 1u, 27u, 28u, 29u, 300u})
+    {
+        Bytes input = Pattern(len), out;
+        CHECK(!RunCopy(ctx.get(), input.data(), len, out));
+    }
+}
