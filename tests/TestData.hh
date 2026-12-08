@@ -208,6 +208,12 @@
                                           "rQIDAQAB\n"
                                           "-----END PUBLIC KEY-----\n";
 
+// valid PEM, but an EC key: it parses and has a size, yet cannot seal an RSA envelope
+[[maybe_unused]] static const char *const ecPublicKey = "-----BEGIN PUBLIC KEY-----\n"
+                                       "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEu0UMX0TUjhfBmGiqq064zi8tr5CK\n"
+                                       "VDns95nTDV2fQtRS/3EnngmLjwR1OY1JVxRdswzOxTA7EfJS0YWycPkYHg==\n"
+                                       "-----END PUBLIC KEY-----\n";
+
 [[maybe_unused]] static const char *const privateKeyFile = AENIGMA_TEST_DATA_DIR "/private.pem";
 
 #endif

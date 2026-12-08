@@ -61,7 +61,8 @@ static bool Seal(const unsigned char *in, unsigned int inLen, const char *key, c
 
     const EncrypterResult *result = RunEx(ctx, out, inLen + ADDRESS_SIZE);
 
-    if (result->isError())
+    // RunEx returns nullptr when the operation fails
+    if (not result or result->isError())
     {
         FreeContext(ctx);
         return false;

@@ -196,3 +196,24 @@ TEST_CASE(OnionDecodeSize)
     CHECK(DecodeOnionSize(onion) == (unsigned int)onionLen - ONION_LENGTH_BYTES);
     CHECK(DecodeOnionSize(nullptr) == 0);
 }
+
+TEST_CASE(OnionSealFailsCleanlyWhenEncryptionFails)
+{
+    // an EC key passes the size pre-check (GetPKeySize > 0) but envelope sealing rejects it
+    REQUIRE(GetPKeySize(ecPublicKey) > 0);
+    ContextPtr ctx(CreateAsymmetricEncryptionContext(ecPublicKey));
+    int outLen = 0;
+    REQUIRE(!Run(ctx.get(), plaintext, plaintextLen, outLen));
+
+    for (int position = 0; position < 2; position++)
+    {
+        const char *keys[] = {publicKey, publicKey};
+        const char *addresses[] = {address, address};
+        keys[position] = ecPublicKey;
+
+        int onionLength = 0;
+        OnionPtr sealed(SealOnion(plaintext, plaintextLen, keys, addresses, 2, onionLength));
+        CHECK(!sealed);
+        CHECK(onionLength == -1);
+    }
+}
