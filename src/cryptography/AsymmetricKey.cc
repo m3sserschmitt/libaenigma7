@@ -20,6 +20,11 @@ char *AsymmetricKey::AllocatePassphraseBuffer(const char *passphrase, int &outSi
     return newBuffer;
 }
 
+int AsymmetricKey::NoPassphraseCallback(char *, int, int, void *)
+{
+    return -1;
+}
+
 bool AsymmetricKey::setKeyData(const unsigned char *keyData, unsigned int len, const char *passphrase)
 {
     this->freeKey();

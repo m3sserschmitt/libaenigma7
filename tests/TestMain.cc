@@ -1,5 +1,6 @@
 #include "TestFramework.hh"
 
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <sys/wait.h>
@@ -10,9 +11,15 @@ using aenigma_test::TestCase;
 
 static const int SkipExitCode = 77;
 
+// generous upper bound (the slowest test takes about 1s under sanitizers): a test that blocks,
+// e.g. on an interactive prompt, fails instead of hanging the whole run
+static const unsigned int TestTimeoutSeconds = 60;
+
 // Runs in the forked child; never returns.
 static void RunInChild(const TestCase &test)
 {
+    alarm(TestTimeoutSeconds);
+
     int exitCode;
     try
     {
@@ -100,6 +107,11 @@ int main(int argc, char **argv)
         {
             std::cout << "\033[33mSKIP\033[0m\n";
             skipped++;
+        }
+        else if (WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM)
+        {
+            std::cout << "\033[31mTIMEOUT (" << TestTimeoutSeconds << "s)\033[0m\n";
+            failed++;
         }
         else if (WIFSIGNALED(status))
         {

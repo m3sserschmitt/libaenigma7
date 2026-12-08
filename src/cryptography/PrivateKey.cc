@@ -71,13 +71,14 @@ void PrivateKey::setKeyFromFile(FILE *file, char *passphrase)
     this->setKey(PEM_read_PrivateKey(file, nullptr, passphrase ? nullptr : readMasterPassphraseCallback, passphrase));
 }
 #else
+// no master passphrase on Android: without an explicit passphrase, refuse instead of prompting
 void PrivateKey::setKeyFromBio(void *bio, char *passphrase)
 {
-    this->setKey(PEM_read_bio_PrivateKey((BIO *)bio, nullptr, nullptr, passphrase));
+    this->setKey(PEM_read_bio_PrivateKey((BIO *)bio, nullptr, passphrase ? nullptr : NoPassphraseCallback, passphrase));
 }
 
 void PrivateKey::setKeyFromFile(FILE *file, char *passphrase)
 {
-    this->setKey(PEM_read_PrivateKey(file, nullptr, nullptr, passphrase));
+    this->setKey(PEM_read_PrivateKey(file, nullptr, passphrase ? nullptr : NoPassphraseCallback, passphrase));
 }
 #endif

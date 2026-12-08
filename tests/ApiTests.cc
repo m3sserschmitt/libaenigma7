@@ -150,3 +150,32 @@ TEST_CASE(ContextCreationSucceedsWithValidKeys)
     CHECK(ContextPtr(CreateAsymmetricDecryptionContextFromFile(privateKeyFile, privateKeyPassphrase)));
     CHECK(ContextPtr(CreateSignatureContextFromFile(privateKeyFile, privateKeyPassphrase)));
 }
+
+TEST_CASE(KeyLoadingNeverPromptsForPassphrase)
+{
+    // an encrypted private key given where a public key is expected, or a private key with no
+    // passphrase available, must fail without falling back to OpenSSL's interactive prompt
+    std::string prompted = CaptureStderrWithoutTerminal([] {
+        CHECK(!ContextPtr(CreateVerificationContext(privateKey)));
+        CHECK(!ContextPtr(CreateAsymmetricEncryptionContext(privateKey)));
+        CHECK(!ContextPtr(CreateVerificationContextFromFile(privateKeyFile)));
+        CHECK(!ContextPtr(CreateAsymmetricEncryptionContextFromFile(privateKeyFile)));
+        CHECK(GetPKeySize(privateKey) == -1);
+        CHECK(GetEnvelopeSize(plaintextLen, privateKey) == -1);
+        CHECK(GetSignedDataSize(plaintextLen, privateKey) == -1);
+
+        const char *keys[] = {privateKey};
+        const char *addresses[] = {address};
+        int onionLength = 0;
+        CHECK(!OnionPtr(SealOnion(plaintext, plaintextLen, keys, addresses, 1, onionLength)));
+
+        CHECK(!ContextPtr(CreateAsymmetricDecryptionContext(privateKey)));
+        CHECK(!ContextPtr(CreateSignatureContextFromFile(privateKeyFile)));
+    });
+
+    CHECK(prompted.empty());
+    if (!prompted.empty())
+    {
+        std::cerr << "    unexpected stderr output: " << prompted << "\n";
+    }
+}
