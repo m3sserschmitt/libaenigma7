@@ -43,34 +43,41 @@ private:
             this->ctx = nullptr;
         }
 
+        // a failed step marks the whole build as failed; it is never cleared until the next useRsa/useAes
+        void requireSuccess(bool success)
+        {
+            if (not success)
+            {
+                this->error = true;
+            }
+        }
+
         ICryptoContextBuilder *setKey(const unsigned char *keyData) override
         {
-            error &= this->key->setKeyData(keyData, SYMMETRIC_KEY_SIZE, nullptr);
+            this->requireSuccess(this->key and keyData and this->key->setKeyData(keyData, SYMMETRIC_KEY_SIZE, nullptr));
             return this;
         }
 
         ICryptoContextBuilder *setKey(const char *keyData) override
         {
-            error &= this->key->setKeyData((const unsigned char *)keyData, strlen(keyData), nullptr);
-            return this;
+            return this->setKey(keyData, nullptr);
         }
 
         ICryptoContextBuilder *setKey(const char *keyData, const char *passphrase) override
         {
-            error &= this->key->setKeyData((const unsigned char *)keyData, strlen(keyData), passphrase);
+            this->requireSuccess(this->key and keyData and this->key->setKeyData((const unsigned char *)keyData, strlen(keyData), passphrase));
             return this;
         }
 
         ICryptoContextBuilder *readKeyData(const char *path, const char *passphrase) override
         {
-            error &= this->key->readKeyFile(path, passphrase);
+            this->requireSuccess(this->key and path and this->key->readKeyFile(path, passphrase));
             return this;
         }
 
         ICryptoContextBuilder *readKeyData(const char *path) override
         {
-            error &= this->key->readKeyFile(path, nullptr);
-            return this;
+            return this->readKeyData(path, nullptr);
         }
 
         ICryptoContextBuilderRsaOperation *useRsa() override
@@ -165,7 +172,14 @@ private:
         {
             CryptoContext *tempCtx = this->ctx;
             this->ctx = nullptr;
-            return error ? nullptr : tempCtx;
+
+            if (error)
+            {
+                delete tempCtx;
+                return nullptr;
+            }
+
+            return tempCtx;
         }
     };
 public:

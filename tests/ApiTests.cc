@@ -92,3 +92,61 @@ TEST_CASE(ManyContextsCreatedAndFreed)
         FreeContext(CreateVerificationContext(invalidPublicKey));
     }
 }
+
+TEST_CASE(ContextCreationFailsWithInvalidKey)
+{
+    // a context whose key failed to load must not be returned (it would fail later, or worse,
+    // run with an uninitialised key); a null context is safely rejected by every API function
+    CHECK(!ContextPtr(CreateAsymmetricEncryptionContext(invalidPublicKey)));
+    CHECK(!ContextPtr(CreateAsymmetricEncryptionContext("")));
+    CHECK(!ContextPtr(CreateAsymmetricDecryptionContext(invalidPrivateKey, privateKeyPassphrase)));
+    CHECK(!ContextPtr(CreateAsymmetricDecryptionContext(privateKey, "wrong passphrase")));
+    CHECK(!ContextPtr(CreateAsymmetricDecryptionContext(publicKey, nullptr)));
+    CHECK(!ContextPtr(CreateSignatureContext(invalidPrivateKey, privateKeyPassphrase)));
+    CHECK(!ContextPtr(CreateSignatureContext(privateKey, "wrong passphrase")));
+    CHECK(!ContextPtr(CreateVerificationContext(invalidPublicKey)));
+}
+
+TEST_CASE(ContextCreationFailsWithoutPassphraseForEncryptedKey)
+{
+    // no master passphrase created in this process
+    CHECK(!ContextPtr(CreateAsymmetricDecryptionContext(privateKey)));
+    CHECK(!ContextPtr(CreateSignatureContext(privateKey)));
+    CHECK(!ContextPtr(CreateAsymmetricDecryptionContextFromFile(privateKeyFile)));
+}
+
+TEST_CASE(ContextCreationFailsWithMissingKeyFile)
+{
+    const char *missing = AENIGMA_TEST_DATA_DIR "/does-not-exist.pem";
+    CHECK(!ContextPtr(CreateAsymmetricEncryptionContextFromFile(missing)));
+    CHECK(!ContextPtr(CreateAsymmetricDecryptionContextFromFile(missing, privateKeyPassphrase)));
+    CHECK(!ContextPtr(CreateSignatureContextFromFile(missing, privateKeyPassphrase)));
+    CHECK(!ContextPtr(CreateVerificationContextFromFile(missing)));
+}
+
+TEST_CASE(ContextCreationFailsWithNullKey)
+{
+    CHECK(!ContextPtr(CreateSymmetricEncryptionContext(nullptr)));
+    CHECK(!ContextPtr(CreateSymmetricDecryptionContext(nullptr)));
+    CHECK(!ContextPtr(CreateAsymmetricEncryptionContext(nullptr)));
+    CHECK(!ContextPtr(CreateAsymmetricDecryptionContext(nullptr, privateKeyPassphrase)));
+    CHECK(!ContextPtr(CreateSignatureContext(nullptr, privateKeyPassphrase)));
+    CHECK(!ContextPtr(CreateVerificationContext(nullptr)));
+    CHECK(!ContextPtr(CreateAsymmetricEncryptionContextFromFile(nullptr)));
+    CHECK(!ContextPtr(CreateAsymmetricDecryptionContextFromFile(nullptr, privateKeyPassphrase)));
+    CHECK(!ContextPtr(CreateSignatureContextFromFile(nullptr, privateKeyPassphrase)));
+    CHECK(!ContextPtr(CreateVerificationContextFromFile(nullptr)));
+}
+
+TEST_CASE(ContextCreationSucceedsWithValidKeys)
+{
+    CHECK(ContextPtr(CreateSymmetricEncryptionContext(symmetricKey)));
+    CHECK(ContextPtr(CreateSymmetricDecryptionContext(symmetricKey)));
+    CHECK(ContextPtr(CreateAsymmetricEncryptionContext(publicKey)));
+    CHECK(ContextPtr(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase)));
+    CHECK(ContextPtr(CreateAsymmetricDecryptionContext(otherPrivateKey)));
+    CHECK(ContextPtr(CreateSignatureContext(privateKey, privateKeyPassphrase)));
+    CHECK(ContextPtr(CreateVerificationContext(publicKey)));
+    CHECK(ContextPtr(CreateAsymmetricDecryptionContextFromFile(privateKeyFile, privateKeyPassphrase)));
+    CHECK(ContextPtr(CreateSignatureContextFromFile(privateKeyFile, privateKeyPassphrase)));
+}
