@@ -319,8 +319,8 @@ extern "C" const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned c
 
 extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsigned int plaintextLen, const char **keys, const char **addresses, unsigned int count, int &outLen)
 {
-    // a null payload is only valid as an empty payload
-    if (not keys or not addresses or (not plaintext and plaintextLen > 0))
+    // a null payload is only valid as an empty payload; an onion needs at least one layer
+    if (count == 0 or not keys or not addresses or (not plaintext and plaintextLen > 0))
     {
         outLen = -1;
         return nullptr;

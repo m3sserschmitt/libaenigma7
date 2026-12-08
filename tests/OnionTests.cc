@@ -316,3 +316,14 @@ TEST_CASE(OnionSealRejectsHugeLengthBeforeReading)
         CHECK(onionLength == -1);
     }
 }
+
+TEST_CASE(OnionSealWithZeroLayersFails)
+{
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+
+    // outLen starts with a value other than -1, so an unset output is detected
+    int onionLength = 12345;
+    CHECK(!OnionPtr(SealOnion(plaintext, plaintextLen, keys, addresses, 0, onionLength)));
+    CHECK(onionLength == -1);
+}
