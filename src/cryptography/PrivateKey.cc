@@ -8,7 +8,11 @@
 #include <openssl/pem.h>
 
 #ifndef __ANDROID__
+// see KernelKeys.cc: older keyutils headers lack __cplusplus guards
+extern "C"
+{
 #include <keyutils.h>
+}
 
 char PrivateKey::masterPassphraseName[MASTER_PASSPHRASE_MAX_NAME_SIZE + 1] = MASTER_PASSPHRASE_DEFAULT_NAME;
 

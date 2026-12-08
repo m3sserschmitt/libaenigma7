@@ -4,7 +4,12 @@
 
 #include <stdio.h>
 #include <unistd.h>
+// keyutils < 1.6.3 ships a header without __cplusplus guards; without this the
+// symbols get C++ name mangling and fail to resolve against libkeyutils.
+extern "C"
+{
 #include <keyutils.h>
+}
 #include <cstring>
 #include <sys/fsuid.h>
 

@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 3.22.0)
 project(libaenigma VERSION 7.0.0)
 
+option(AENIGMA_ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+
+if(AENIGMA_ENABLE_SANITIZERS)
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
 add_library(aenigma SHARED 
 ./src/cryptography/AsymmetricKey.cc
 ./src/cryptography/AsymmetricEvpCipherContext.cc
