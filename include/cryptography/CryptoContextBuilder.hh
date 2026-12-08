@@ -2,6 +2,7 @@
 #define CRYPTO_CONTEXT_BUILDER_HH
 
 #include <exception>
+#include <memory>
 
 #include "contracts/ICryptoContextBuilderType.hh"
 #include "CryptoContext.hh"
@@ -41,6 +42,22 @@ private:
         {
             delete this->ctx;
             this->ctx = nullptr;
+        }
+
+        // Creates key, cipher and machine and hands them to a new CryptoContext. Each part is owned
+        // by a unique_ptr until the context takes it over, so an allocation failure leaks nothing.
+        template <typename KeyType, typename CipherType, typename MachineType>
+        void assemble()
+        {
+            std::unique_ptr<Key> newKey(new KeyType());
+            std::unique_ptr<EvpContext> cipher(new CipherType(newKey.get()));
+            std::unique_ptr<CryptoMachine> machine(new MachineType(cipher.get()));
+
+            this->ctx = new CryptoContext(newKey.get(), cipher.get(), machine.get());
+
+            this->key = newKey.release();
+            cipher.release();
+            machine.release();
         }
 
         // a failed step marks the whole build as failed; it is never cleared until the next useRsa/useAes
@@ -102,9 +119,7 @@ private:
             {
                 return this;
             }
-            this->key = new SymmetricKey();
-            EvpContext *cipher = new SymmetricEvpCipherContext(this->key);
-            this->ctx = new CryptoContext(this->key, cipher, new EncryptionMachine(cipher));
+            this->assemble<SymmetricKey, SymmetricEvpCipherContext, EncryptionMachine>();
             return this;
         }
 
@@ -114,9 +129,7 @@ private:
             {
                 return this;
             }
-            this->key = new SymmetricKey();
-            EvpContext *cipher = new SymmetricEvpCipherContext(this->key);
-            this->ctx = new CryptoContext(this->key, cipher, new DecryptionMachine(cipher));
+            this->assemble<SymmetricKey, SymmetricEvpCipherContext, DecryptionMachine>();
             return this;
         }
 
@@ -126,9 +139,7 @@ private:
             {
                 return this;
             }
-            this->key = new PrivateKey();
-            EvpContext *cipher = new EvpMdContext(this->key);
-            this->ctx = new CryptoContext(this->key, cipher, new EncryptionMachine(cipher));
+            this->assemble<PrivateKey, EvpMdContext, EncryptionMachine>();
             return this;
         }
 
@@ -138,9 +149,7 @@ private:
             {
                 return this;
             }
-            this->key = new PublicKey();
-            EvpContext *cipher = new EvpMdContext(this->key);
-            this->ctx = new CryptoContext(this->key, cipher, new DecryptionMachine(cipher));
+            this->assemble<PublicKey, EvpMdContext, DecryptionMachine>();
             return this;
         }
 
@@ -150,9 +159,7 @@ private:
             {
                 return this;
             }
-            this->key = new PublicKey();
-            EvpContext *cipher = new AsymmetricEvpCipherContext(this->key);
-            this->ctx = new CryptoContext(this->key, cipher, new EncryptionMachine(cipher));
+            this->assemble<PublicKey, AsymmetricEvpCipherContext, EncryptionMachine>();
             return this;
         }
 
@@ -162,9 +169,7 @@ private:
             {
                 return this;
             }
-            this->key = new PrivateKey();
-            EvpContext *cipher = new AsymmetricEvpCipherContext(this->key);
-            this->ctx = new CryptoContext(this->key, cipher, new DecryptionMachine(cipher));
+            this->assemble<PrivateKey, AsymmetricEvpCipherContext, DecryptionMachine>();
             return this;
         }
 

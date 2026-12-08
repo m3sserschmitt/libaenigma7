@@ -15,7 +15,17 @@ EncrypterResult *AsymmetricEvpCipherContext::createEnvelope() const
     memcpy(envelope + N + IV_SIZE, this->getOutBuffer(), P);
     memcpy(envelope + N + IV_SIZE + P, this->getTag(), TAG_SIZE);
 
-    auto *result = new EncrypterResult(envelope, envelopeSize);
+    EncrypterResult *result = nullptr;
+    try
+    {
+        result = new EncrypterResult(envelope, envelopeSize);
+    }
+    catch (...)
+    {
+        memset(envelope, 0, envelopeSize);
+        delete[] envelope;
+        throw;
+    }
 
     memset(envelope, 0, envelopeSize);
     delete[] envelope;

@@ -1,7 +1,9 @@
 #include "cryptography/Aenigma.hh"
 #include "cryptography/PublicKey.hh"
 #include "cryptography/CryptoContextBuilder.hh"
+#include <climits>
 #include <cmath>
+#include <memory>
 #include <openssl/opensslv.h>
 
 static int HexDigitValue(char c)
@@ -158,115 +160,83 @@ extern "C" bool RemoveMasterPassphrase()
 }
 #endif
 
+// No extern "C" function in this file may let an exception escape: unwinding through a C caller
+// (C, JNI, P/Invoke) is undefined behaviour. Functions that can allocate catch everything and
+// report an allocation failure (std::bad_alloc) with their usual failure value.
+
+// Runs one builder chain; the builder is released even if building throws.
+template <typename Build>
+static CryptoContext *BuildContext(Build build)
+{
+    try
+    {
+        std::unique_ptr<ICryptoContextBuilderType> builder(CryptoContextBuilder::Create());
+        return build(builder.get());
+    }
+    catch (...)
+    {
+        return nullptr;
+    }
+}
+
 extern "C" CryptoContext *CreateSymmetricEncryptionContext(const unsigned char *key)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-    CryptoContext *ctx = builder->useAes()
-                             ->useEncryption()
-                             ->setKey(key)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useAes()->useEncryption()->setKey(key)->build(); });
 }
 
 extern "C" CryptoContext *CreateSymmetricDecryptionContext(const unsigned char *key)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-    CryptoContext *ctx = builder->useAes()
-                             ->useDecryption()
-                             ->setKey(key)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useAes()->useDecryption()->setKey(key)->build(); });
 }
 
 extern "C" CryptoContext *CreateAsymmetricDecryptionContext(const char *key, const char *passphrase)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-    CryptoContext *ctx = builder->useRsa()
-                             ->useUnsealing()
-                             ->setKey(key, passphrase)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useRsa()->useUnsealing()->setKey(key, passphrase)->build(); });
 }
 
 extern "C" CryptoContext *CreateAsymmetricEncryptionContext(const char *key)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-    CryptoContext *ctx = builder->useRsa()
-                             ->useSealing()
-                             ->setKey(key)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useRsa()->useSealing()->setKey(key)->build(); });
 }
 
 extern "C" CryptoContext *CreateAsymmetricEncryptionContextFromFile(const char *path)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-
-    CryptoContext *ctx = builder->useRsa()
-                             ->useSealing()
-                             ->readKeyData(path)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useRsa()->useSealing()->readKeyData(path)->build(); });
 }
 
 extern "C" CryptoContext *CreateAsymmetricDecryptionContextFromFile(const char *file, const char *passphrase)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-    CryptoContext *ctx = builder->useRsa()
-                             ->useUnsealing()
-                             ->readKeyData(file, passphrase)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useRsa()->useUnsealing()->readKeyData(file, passphrase)->build(); });
 }
 
 extern "C" CryptoContext *CreateSignatureContext(const char *key, const char *passphrase)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-    CryptoContext *ctx = builder->useRsa()
-                             ->useSignature()
-                             ->setKey(key, passphrase)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useRsa()->useSignature()->setKey(key, passphrase)->build(); });
 }
 
 extern "C" CryptoContext *CreateVerificationContext(const char *key)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-    CryptoContext *ctx = builder->useRsa()
-                             ->useSignatureVerification()
-                             ->setKey(key)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useRsa()->useSignatureVerification()->setKey(key)->build(); });
 }
 
 extern "C" CryptoContext *CreateSignatureContextFromFile(const char *path, const char *passphrase)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-    CryptoContext *ctx = builder->useRsa()
-                             ->useSignature()
-                             ->readKeyData(path, passphrase)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useRsa()->useSignature()->readKeyData(path, passphrase)->build(); });
 }
 
 extern "C" CryptoContext *CreateVerificationContextFromFile(const char *path)
 {
-    ICryptoContextBuilderType *builder = CryptoContextBuilder::Create();
-    CryptoContext *ctx = builder->useRsa()
-                             ->useSignatureVerification()
-                             ->readKeyData(path)
-                             ->build();
-    delete builder;
-    return ctx;
+    return BuildContext([&](ICryptoContextBuilderType *builder)
+                        { return builder->useRsa()->useSignatureVerification()->readKeyData(path)->build(); });
 }
 
 extern "C" void FreeContext(CryptoContext *context)
@@ -276,19 +246,27 @@ extern "C" void FreeContext(CryptoContext *context)
 
 extern "C" const EncrypterResult *RunEx(CryptoContext *ctx, const unsigned char *in, unsigned int inLen)
 {
-    if (not ctx or not ctx->setInput(in, inLen) or not ctx->run())
+    try
+    {
+        if (not ctx or not ctx->setInput(in, inLen) or not ctx->run())
+        {
+            return nullptr;
+        }
+
+        return ctx->getOutput();
+    }
+    catch (...)
     {
         return nullptr;
     }
-
-    return ctx->getOutput();
 }
 
 extern "C" const unsigned char *Run(CryptoContext *ctx, const unsigned char *in, unsigned int inLen, int &outLen)
 {
     const EncrypterData *ciphertext = RunEx(ctx, in, inLen);
 
-    if (not ciphertext or ciphertext->isError())
+    // outLen is an int: an output that does not fit is reported as a failure, not truncated
+    if (not ciphertext or ciphertext->isError() or ciphertext->getDataSize() > INT_MAX)
     {
         outLen = -1;
         return nullptr;
@@ -344,34 +322,42 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
         return nullptr;
     }
 
-    unsigned char *out = nullptr;
-    for (int i = 0; i < count; i++)
+    try
     {
-        int onionSize = GetOnionSize(plaintextLen, keys[i]);
+        // the latest sealed layer; it is the input of the next one and is freed on any failure
+        std::unique_ptr<unsigned char[]> sealed;
 
-        if (onionSize < 0 || !addresses[i])
+        for (unsigned int i = 0; i < count; i++)
         {
-            i > 0 ? delete[] plaintext : void();
-            outLen = -1;
-            return nullptr;
+            int onionSize = GetOnionSize(plaintextLen, keys[i]);
+
+            if (onionSize < 0 or not addresses[i])
+            {
+                outLen = -1;
+                return nullptr;
+            }
+
+            std::unique_ptr<unsigned char[]> layer(new unsigned char[onionSize]);
+
+            if (not Seal(plaintext, plaintextLen, keys[i], addresses[i], layer.get(), outLen) or outLen < 0)
+            {
+                outLen = -1;
+                return nullptr;
+            }
+
+            sealed = std::move(layer);
+            plaintext = sealed.get();
+            plaintextLen = outLen;
         }
 
-        out = new unsigned char[onionSize];
-
-        if (!Seal(plaintext, plaintextLen, keys[i], addresses[i], out, outLen) || outLen < 0)
-        {
-            delete[] out;
-            i > 0 ? delete[] plaintext : void();
-            outLen = -1;
-            return nullptr;
-        }
-
-        i > 0 ? delete[] plaintext : void();
-        plaintext = out;
-        plaintextLen = outLen;
+        // allocated with new[]: the caller releases it with delete[]
+        return sealed.release();
     }
-
-    return out;
+    catch (...)
+    {
+        outLen = -1;
+        return nullptr;
+    }
 }
 
 extern "C" unsigned int GetAesGcmCiphertextSize(unsigned int plaintext)
@@ -391,13 +377,10 @@ extern "C" int GetPKeySize(const char *publicKey)
         return -1;
     }
 
-    Key *key = new PublicKey();
-    key->setKeyData((const unsigned char *)publicKey, strlen(publicKey), nullptr);
+    PublicKey key;
+    key.setKeyData((const unsigned char *)publicKey, strlen(publicKey), nullptr);
 
-    int keySize = key->getSize();
-    delete key;
-
-    return keySize;
+    return key.getSize();
 }
 
 extern "C" int GetEnvelopeSize(unsigned int plaintextLen, const char *publicKey)

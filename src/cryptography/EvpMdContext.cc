@@ -10,7 +10,16 @@ EncrypterResult *EvpMdContext::createSignedData(const EncrypterData *in) const
     memcpy(signedData, in->getData(), in->getDataSize());
     memcpy(signedData + in->getDataSize(), this->getOutBuffer(), this->getOutBufferSize());
 
-    auto *result = new EncrypterResult(signedData, signedDataSize);
+    EncrypterResult *result = nullptr;
+    try
+    {
+        result = new EncrypterResult(signedData, signedDataSize);
+    }
+    catch (...)
+    {
+        delete[] signedData;
+        throw;
+    }
 
     delete[] signedData;
 

@@ -226,3 +226,21 @@ TEST_CASE(NullInputWithZeroLengthIsEmptyInput)
     CHECK(RunCopy(dec.get(), ciphertext, decrypted));
     CHECK(decrypted.empty());
 }
+
+TEST_CASE(InputLargerThanIntMaxIsRejectedBeforeReading)
+{
+    // OpenSSL takes int lengths; the length check must come before the input is copied
+    ContextPtr ctx(CreateSymmetricEncryptionContext(symmetricKey));
+    REQUIRE(ctx);
+    Bytes small = Pattern(16);
+
+    for (unsigned int len : {0x80000000u, 0xFFFFFFFFu})
+    {
+        int outLen = 0;
+        CHECK(!Run(ctx.get(), small.data(), len, outLen));
+        CHECK(outLen == -1);
+    }
+
+    Bytes out;
+    CHECK(RunCopy(ctx.get(), plaintext, plaintextLen, out));
+}

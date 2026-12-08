@@ -13,7 +13,17 @@ EncrypterResult *SymmetricEvpCipherContext::createEncryptedData() const
     memcpy(finalData + IV_SIZE, this->getOutBuffer(), bufferSize);
     memcpy(finalData + IV_SIZE + bufferSize, this->getTag(), TAG_SIZE);
 
-    auto *result = new EncrypterResult(finalData, finalDataSize);
+    EncrypterResult *result = nullptr;
+    try
+    {
+        result = new EncrypterResult(finalData, finalDataSize);
+    }
+    catch (...)
+    {
+        memset(finalData, 0, finalDataSize);
+        delete[] finalData;
+        throw;
+    }
 
     memset(finalData, 0, finalDataSize);
     delete[] finalData;

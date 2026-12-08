@@ -63,6 +63,16 @@ else ()
     # crypto is linked directly so tests can control OpenSSL (e.g. make RAND_bytes fail)
     target_link_libraries(aenigma_test aenigma crypto)
 
+    # separate executable: it replaces the global allocator to inject allocation failures
+    add_executable(aenigma_alloc_test
+    ./tests/TestMain.cc
+    ./tests/AllocationFailureTests.cc
+    )
+    set_target_properties(aenigma_alloc_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_compile_definitions(aenigma_alloc_test PRIVATE AENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(aenigma_alloc_test aenigma)
+
     enable_testing()
     add_test(NAME aenigma_test COMMAND aenigma_test)
+    add_test(NAME aenigma_alloc_test COMMAND aenigma_alloc_test)
 endif ()

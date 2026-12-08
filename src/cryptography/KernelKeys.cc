@@ -85,21 +85,20 @@ extern "C" int ReadKernelKey(int keyId, char *data)
         return -1;
     }
 
-    char *buffer = new char[MAX_KERNEL_KEY_SIZE + 1];
+    // on the stack, so this cannot throw: it runs inside an OpenSSL (C) password callback
+    char buffer[MAX_KERNEL_KEY_SIZE + 1];
     ssize_t bytesRead = keyctl_read(keyId, buffer, MAX_KERNEL_KEY_SIZE);
 
     if (bytesRead < 0 || bytesRead > MAX_KERNEL_KEY_SIZE)
     {
-        memset(buffer, 0, MAX_KERNEL_KEY_SIZE + 1);
-        delete[] buffer;
+        memset(buffer, 0, sizeof(buffer));
         return -1;
     }
 
     memcpy(data, buffer, bytesRead);
     data[bytesRead] = 0;
 
-    memset(buffer, 0, MAX_KERNEL_KEY_SIZE + 1);
-    delete[] buffer;
+    memset(buffer, 0, sizeof(buffer));
 
     return bytesRead;
 }
