@@ -38,8 +38,21 @@ static void EncodeOnionSize(unsigned int size, unsigned char *out)
 
 static int GetOnionSize(unsigned int plaintextLen, const char *key)
 {
+    // reject before any arithmetic, so huge lengths cannot overflow the size computation
+    if (plaintextLen > MAX_ONION_ENVELOPE_SIZE)
+    {
+        return -1;
+    }
+
     int envelopeSize = GetEnvelopeSize(plaintextLen + ADDRESS_SIZE, key);
-    return envelopeSize < 0 ? -1 : envelopeSize + ONION_LENGTH_BYTES;
+
+    // EncodeOnionSize would silently truncate anything larger
+    if (envelopeSize < 0 or envelopeSize > MAX_ONION_ENVELOPE_SIZE)
+    {
+        return -1;
+    }
+
+    return envelopeSize + ONION_LENGTH_BYTES;
 }
 
 static bool Seal(const unsigned char *in, unsigned int inLen, const char *key, const char *address, unsigned char *out, int &outLen)

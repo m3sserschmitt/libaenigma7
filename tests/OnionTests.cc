@@ -259,3 +259,60 @@ TEST_CASE(OnionSealEmptyPayloadRoundTrip)
         CHECK(ToBytes(opened, ADDRESS_SIZE) == AddressBytes());
     }
 }
+
+// the 2-byte size header limits each layer's envelope to MAX_ONION_ENVELOPE_SIZE (65535) bytes
+static const int MaxSingleLayerPayload = MAX_ONION_ENVELOPE_SIZE - (256 + IV_SIZE + TAG_SIZE + ADDRESS_SIZE); // 65219
+
+TEST_CASE(OnionSealLargestPayloadThatFitsRoundTrips)
+{
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+    Bytes payload = Pattern(MaxSingleLayerPayload);
+
+    int onionLength = 0;
+    OnionPtr sealed(SealOnion(payload.data(), (unsigned int)payload.size(), keys, addresses, 1, onionLength));
+    REQUIRE(sealed);
+    CHECK(onionLength == MAX_ONION_ENVELOPE_SIZE + ONION_LENGTH_BYTES);
+    CHECK((int)DecodeOnionSize(sealed.get()) == MAX_ONION_ENVELOPE_SIZE);
+
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+    int len = 0;
+    const unsigned char *opened = UnsealOnion(ctx.get(), sealed.get(), len);
+    REQUIRE(opened);
+    REQUIRE(len == ADDRESS_SIZE + MaxSingleLayerPayload);
+    CHECK(ToBytes(opened + ADDRESS_SIZE, MaxSingleLayerPayload) == payload);
+}
+
+TEST_CASE(OnionSealRejectsLayerLargerThanSizeHeader)
+{
+    const char *keys[] = {publicKey, publicKey2};
+    const char *addresses[] = {address, address};
+
+    // one byte too large for a single layer
+    Bytes tooLarge = Pattern(MaxSingleLayerPayload + 1);
+    int onionLength = 0;
+    CHECK(!OnionPtr(SealOnion(tooLarge.data(), (unsigned int)tooLarge.size(), keys, addresses, 1, onionLength)));
+    CHECK(onionLength == -1);
+
+    // fits in the inner layer, but the outer layer adds its own overhead and overflows
+    Bytes fitsOnce = Pattern(MaxSingleLayerPayload);
+    onionLength = 0;
+    CHECK(!OnionPtr(SealOnion(fitsOnce.data(), (unsigned int)fitsOnce.size(), keys, addresses, 2, onionLength)));
+    CHECK(onionLength == -1);
+}
+
+TEST_CASE(OnionSealRejectsHugeLengthBeforeReading)
+{
+    // the length check must come before any copy and must not overflow the size arithmetic
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+    Bytes small = Pattern(16);
+
+    for (unsigned int len : {70000u, 0x7FFFFFFFu, 0xFFFFFFFFu - ADDRESS_SIZE, 0xFFFFFFFFu})
+    {
+        int onionLength = 0;
+        CHECK(!OnionPtr(SealOnion(small.data(), len, keys, addresses, 1, onionLength)));
+        CHECK(onionLength == -1);
+    }
+}
