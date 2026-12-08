@@ -7,3 +7,4 @@ build-android-x86
 build-android-x86_64
 openssl
 openssl-android
+build-sanitize

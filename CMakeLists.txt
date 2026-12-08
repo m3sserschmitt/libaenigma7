@@ -49,6 +49,19 @@ else ()
     target_link_libraries(aenigma keyutils)
     target_link_libraries(aenigma7 keyutils)
 
-    add_executable(aenigma_test ./tests/AenigmaTest.cc)
+    add_executable(aenigma_test
+    ./tests/TestMain.cc
+    ./tests/ApiTests.cc
+    ./tests/SymmetricTests.cc
+    ./tests/AsymmetricTests.cc
+    ./tests/SignatureTests.cc
+    ./tests/OnionTests.cc
+    ./tests/MasterPassphraseTests.cc
+    )
+    set_target_properties(aenigma_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_compile_definitions(aenigma_test PRIVATE AENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(aenigma_test aenigma)
+
+    enable_testing()
+    add_test(NAME aenigma_test COMMAND aenigma_test)
 endif ()

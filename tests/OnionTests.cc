@@ -1,0 +1,198 @@
+#include "TestFramework.hh"
+#include "TestUtils.hh"
+#include "TestData.hh"
+
+#include <algorithm>
+
+// Onion layer layout: size (2 bytes, big endian) | envelope( address (32) | inner payload )
+// SealOnion seals keys[0] first, so keys[count - 1] is the outermost layer.
+
+static Bytes AddressBytes()
+{
+    Bytes bytes(ADDRESS_SIZE);
+    for (int i = 0; i < ADDRESS_SIZE; i++)
+    {
+        bytes[i] = (unsigned char)std::stoi(std::string(address + 2 * i, 2), nullptr, 16);
+    }
+    return bytes;
+}
+
+static int LayerSize(int payloadLen)
+{
+    return GetEnvelopeSize(payloadLen + ADDRESS_SIZE, publicKey) + ONION_LENGTH_BYTES;
+}
+
+TEST_CASE(OnionSealSingleLayerRoundTrip)
+{
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+
+    int onionLength = 0;
+    OnionPtr sealed(SealOnion(plaintext, plaintextLen, keys, addresses, 1, onionLength));
+    REQUIRE(sealed);
+    CHECK(onionLength == LayerSize(plaintextLen));
+    CHECK((int)DecodeOnionSize(sealed.get()) == onionLength - ONION_LENGTH_BYTES);
+
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    int len = 0;
+    const unsigned char *opened = UnsealOnion(ctx.get(), sealed.get(), len);
+    REQUIRE(opened);
+    REQUIRE(len == ADDRESS_SIZE + plaintextLen);
+    CHECK(ToBytes(opened, ADDRESS_SIZE) == AddressBytes());
+    CHECK(ToBytes(opened + ADDRESS_SIZE, plaintextLen) == ToBytes(plaintext, plaintextLen));
+}
+
+TEST_CASE(OnionSealTwoLayersRoundTrip)
+{
+    const char *keys[] = {publicKey, publicKey2};
+    const char *addresses[] = {address, address};
+
+    int onionLength = 0;
+    OnionPtr sealed(SealOnion(plaintext, plaintextLen, keys, addresses, 2, onionLength));
+    REQUIRE(sealed);
+    int innerSize = LayerSize(plaintextLen);
+    CHECK(onionLength == LayerSize(innerSize));
+    CHECK(onionLength == 652);
+
+    // outer layer: publicKey2
+    ContextPtr outer(CreateAsymmetricDecryptionContext(privateKey2, privateKeyPassphrase));
+    REQUIRE(outer);
+    int len = 0;
+    const unsigned char *layer = UnsealOnion(outer.get(), sealed.get(), len);
+    REQUIRE(layer);
+    REQUIRE(len == ADDRESS_SIZE + innerSize);
+    CHECK(ToBytes(layer, ADDRESS_SIZE) == AddressBytes());
+
+    // inner layer: publicKey
+    ContextPtr inner(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(inner);
+    const unsigned char *core = UnsealOnion(inner.get(), layer + ADDRESS_SIZE, len);
+    REQUIRE(core);
+    REQUIRE(len == ADDRESS_SIZE + plaintextLen);
+    CHECK(ToBytes(core + ADDRESS_SIZE, plaintextLen) == ToBytes(plaintext, plaintextLen));
+}
+
+TEST_CASE(OnionLayersMustBePeeledInOrder)
+{
+    const char *keys[] = {publicKey, publicKey2};
+    const char *addresses[] = {address, address};
+
+    int onionLength = 0;
+    OnionPtr sealed(SealOnion(plaintext, plaintextLen, keys, addresses, 2, onionLength));
+    REQUIRE(sealed);
+
+    ContextPtr inner(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(inner);
+    int len = 0;
+    CHECK(!UnsealOnion(inner.get(), sealed.get(), len));
+    CHECK(len == -1);
+}
+
+TEST_CASE(OnionUnsealKnownVector)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    int len = 0;
+    const unsigned char *opened = UnsealOnion(ctx.get(), onion, len);
+    REQUIRE(opened);
+    REQUIRE(len == ADDRESS_SIZE + plaintextLen);
+    CHECK(ToBytes(opened + ADDRESS_SIZE, plaintextLen) == ToBytes(plaintext, plaintextLen));
+}
+
+TEST_CASE(OnionSealWithInvalidKeyFails)
+{
+    const char *keyLists[][2] = {{publicKey, invalidPublicKey}, {invalidPublicKey, publicKey}, {publicKey, nullptr}};
+    const char *addresses[] = {address, address};
+
+    for (auto &keys : keyLists)
+    {
+        int onionLength = 0;
+        OnionPtr sealed(SealOnion(plaintext, plaintextLen, keys, addresses, 2, onionLength));
+        CHECK(!sealed);
+        CHECK(onionLength == -1);
+    }
+}
+
+TEST_CASE(OnionSealWithInvalidAddressFails)
+{
+    const char *keys[] = {publicKey, publicKey2};
+    std::string tooShort(address, 2 * ADDRESS_SIZE - 2);
+    std::string tooLong = std::string(address) + "00";
+    std::string notHex = "zz" + std::string(address + 2);
+
+    for (const char *bad : {(const char *)nullptr, tooShort.c_str(), tooLong.c_str(), notHex.c_str(), ""})
+    {
+        for (int position = 0; position < 2; position++)
+        {
+            const char *addresses[] = {address, address};
+            addresses[position] = bad;
+
+            int onionLength = 0;
+            OnionPtr sealed(SealOnion(plaintext, plaintextLen, keys, addresses, 2, onionLength));
+            CHECK(!sealed);
+            CHECK(onionLength == -1);
+        }
+    }
+}
+
+TEST_CASE(OnionUnsealWithInvalidKeyFails)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(invalidPrivateKey, privateKeyPassphrase));
+
+    int len = 0;
+    CHECK(!UnsealOnion(ctx.get(), onion, len));
+    CHECK(len == -1);
+}
+
+TEST_CASE(OnionUnsealWithOtherKeyFails)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(otherPrivateKey));
+    REQUIRE(ctx);
+
+    int len = 0;
+    CHECK(!UnsealOnion(ctx.get(), onion, len));
+    CHECK(len == -1);
+}
+
+TEST_CASE(OnionUnsealDetectsTampering)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    for (int position : {ONION_LENGTH_BYTES, ONION_LENGTH_BYTES + 256, onionLen - 1})
+    {
+        Bytes tampered = ToBytes(onion, onionLen);
+        tampered[position] ^= 0x01;
+        int len = 0;
+        CHECK(!UnsealOnion(ctx.get(), tampered.data(), len));
+        CHECK(len == -1);
+    }
+}
+
+TEST_CASE(OnionUnsealNullArgumentsFail)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    int len = 0;
+    CHECK(!UnsealOnion(ctx.get(), nullptr, len));
+    CHECK(len == -1);
+
+    len = 0;
+    CHECK(!UnsealOnion(nullptr, onion, len));
+    CHECK(len == -1);
+}
+
+TEST_CASE(OnionDecodeSize)
+{
+    const unsigned char zero[] = {0, 0}, small[] = {0, 200}, known[] = {1, 76}, max[] = {255, 255};
+    CHECK(DecodeOnionSize(zero) == 0);
+    CHECK(DecodeOnionSize(small) == 200);
+    CHECK(DecodeOnionSize(known) == 332);
+    CHECK(DecodeOnionSize(max) == 65535);
+    CHECK(DecodeOnionSize(onion) == (unsigned int)onionLen - ONION_LENGTH_BYTES);
+    CHECK(DecodeOnionSize(nullptr) == 0);
+}
