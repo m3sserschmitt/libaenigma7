@@ -44,6 +44,16 @@ private:
     bool allocateMdContext();
 
     /**
+     * @brief Check that the input is large enough to hold a signature (key size bytes).
+     * Fails if the key is not loaded, as its size is then unknown.
+     */
+    [[nodiscard]] bool hasSignatureMinimumSize(const EncrypterData *in) const
+    {
+        int keySize = this->getKeySize();
+        return in and in->getData() and keySize > 0 and in->getDataSize() >= (unsigned int)keySize;
+    }
+
+    /**
      * @brief Create a signature
      *
      * Signature structure

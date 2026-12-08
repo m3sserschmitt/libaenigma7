@@ -21,7 +21,7 @@ const unsigned char *EvpMdContext::readSignedData(const EncrypterData *in, int &
 {
     dataSize = -1;
 
-    if (in == nullptr or not in->getData())
+    if (not this->hasSignatureMinimumSize(in))
     {
         return nullptr;
     }
@@ -87,7 +87,8 @@ EncrypterResult *EvpMdContext::encrypt(const EncrypterData *in)
 
 EncrypterResult *EvpMdContext::decrypt(const EncrypterData *in)
 {
-    if (not in or not in->getData())
+    // reject before allocateInSig: a key size of -1 would wrap to a huge unsigned length
+    if (not this->hasSignatureMinimumSize(in))
     {
         return this->abort();
     }

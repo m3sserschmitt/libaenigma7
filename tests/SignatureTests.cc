@@ -157,3 +157,39 @@ TEST_CASE(SignatureVerificationContextUsableAfterFailure)
     CHECK(!RunVerification(ctx.get(), tampered.data(), (unsigned int)tampered.size()));
     CHECK(RunVerification(ctx.get(), signedData, signedDatalen));
 }
+
+TEST_CASE(SignatureVerificationOfInvalidSignedDataFails)
+{
+    // invalidSignedData is a corrupted, truncated (249 bytes < 256-byte signature) vector
+    ContextPtr ctx(CreateVerificationContext(publicKey));
+    REQUIRE(ctx);
+    CHECK(!RunVerification(ctx.get(), invalidSignedData, invalidSignedDatalen));
+}
+
+TEST_CASE(SignatureVerificationRejectsInputShorterThanSignature)
+{
+    ContextPtr ctx(CreateVerificationContext(publicKey));
+    REQUIRE(ctx);
+
+    // every length that cannot hold a signature; exact-size heap buffers so ASan sees any over-read
+    for (int len = 0; len < GetPKeySize(publicKey); len++)
+    {
+        Bytes input = Pattern(len);
+        CHECK(!RunVerification(ctx.get(), input.data(), len));
+    }
+
+    // the context must still work afterwards
+    CHECK(RunVerification(ctx.get(), signedData, signedDatalen));
+}
+
+TEST_CASE(SignatureVerificationWithInvalidKeyRejectsAnyInput)
+{
+    // the key fails to load, so its size is unknown (-1); no length may be trusted
+    ContextPtr ctx(CreateVerificationContext(invalidPublicKey));
+
+    for (unsigned int len : {0u, 1u, 16u, 255u, 256u, 272u})
+    {
+        Bytes input = Pattern(len);
+        CHECK(!RunVerification(ctx.get(), input.data(), len));
+    }
+}
