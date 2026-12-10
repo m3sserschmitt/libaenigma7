@@ -2,6 +2,7 @@
 #include "cryptography/Constants.hh"
 #include "cryptography/Aenigma.hh"
 #include "cryptography/KernelKeys.hh"
+#include "cryptography/SecureMemory.hh"
 
 #include <cstring>
 #include <openssl/bio.h>
@@ -20,7 +21,27 @@ int PrivateKey::masterPassphraseHandle = -1;
 
 int PrivateKey::readMasterPassphraseCallback(char *buf, int size, int rwflag, void *u)
 {
-    return masterPassphraseHandle < 0 ? -1 : ReadKernelKey(masterPassphraseHandle, buf);
+    if (masterPassphraseHandle < 0 || buf == nullptr || size <= 0)
+    {
+        return -1;
+    }
+
+    // ReadKernelKey writes up to MAX_KERNEL_KEY_SIZE bytes plus a terminator, but OpenSSL only
+    // guarantees `size` bytes in buf: read into our own buffer, then copy what fits
+    char passphrase[MAX_KERNEL_KEY_SIZE + 1];
+    int passphraseLen = ReadKernelKey(masterPassphraseHandle, passphrase);
+
+    // a truncated passphrase is a wrong passphrase: fail instead of passing part of it
+    if (passphraseLen < 0 || passphraseLen > size)
+    {
+        SecureWipe(passphrase, sizeof(passphrase));
+        return -1;
+    }
+
+    memcpy(buf, passphrase, passphraseLen);
+    SecureWipe(passphrase, sizeof(passphrase));
+
+    return passphraseLen;
 }
 
 bool PrivateKey::setMasterPassphraseName(const char *name, size_t len)
