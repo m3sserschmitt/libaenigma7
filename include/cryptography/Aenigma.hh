@@ -4,6 +4,15 @@
 #include "cryptography/CryptoContext.hh"
 #include "cryptography/KernelKeys.hh"
 
+// Conventions for the whole API:
+//   - Failure is reported with nullptr, -1 (outLen / plaintextLen / sizes) or false; no function
+//     throws or lets an exception escape.
+//   - Buffers returned by Run, RunEx and UnsealOnion belong to the context: do not free them. They
+//     stay valid until the next call that runs the same context (Run, RunEx, RunVerification,
+//     UnsealOnion, whether it succeeds or fails) or until FreeContext; then they are wiped and
+//     freed. Copy what must outlive that.
+//   - The buffer returned by SealOnion belongs to the caller, who releases it with delete[].
+//   - A context may be used by one thread at a time; different threads may use different contexts.
 extern "C"
 {
 #ifndef __ANDROID__
@@ -24,6 +33,11 @@ extern "C"
 
     bool RemoveMasterPassphrase();
 #endif
+    // Context creation: nullptr on failure (invalid key, wrong passphrase, unreadable file, out of
+    // memory). Release every context with FreeContext.
+    //   - symmetric (AES-256-GCM): key is 32 raw bytes;
+    //   - asymmetric (RSA): key is a PEM string, path a PEM file; a private key without an explicit
+    //     passphrase is decrypted with the master passphrase (fails on Android, which has none).
     CryptoContext *CreateSymmetricEncryptionContext(const unsigned char *key);
 
     CryptoContext *CreateSymmetricDecryptionContext(const unsigned char *key);
@@ -34,7 +48,7 @@ extern "C"
 
     CryptoContext *CreateAsymmetricEncryptionContextFromFile(const char *path);
 
-    CryptoContext *CreateAsymmetricDecryptionContextFromFile(const char *key, const char *passphrase = nullptr);
+    CryptoContext *CreateAsymmetricDecryptionContextFromFile(const char *path, const char *passphrase = nullptr);
 
     CryptoContext *CreateSignatureContext(const char *key, const char *passphrase = nullptr);
 
@@ -44,19 +58,46 @@ extern "C"
 
     CryptoContext *CreateVerificationContextFromFile(const char *path);
 
+    // Frees the context and every buffer it returned; nullptr is ignored.
     void FreeContext(CryptoContext *context);
 
+    // Runs the context on inLen bytes of in (null only with inLen 0) and returns its output, owned
+    // by the context (see above); outLen receives its length. On failure returns nullptr and sets
+    // outLen to -1. Output layouts:
+    //   - symmetric encryption: IV (12) | ciphertext | tag (16);
+    //   - asymmetric encryption: encrypted key (key size) | IV (12) | ciphertext | tag (16);
+    //   - signature: data | signature (key size);
+    //   - decryption: the plaintext.
     const unsigned char *Run(CryptoContext *ctx, const unsigned char *in, unsigned int inLen, int &outLen);
 
+    // As Run, returning the result object; nullptr on failure. Owned by the context (see above).
     const EncrypterResult *RunEx(CryptoContext *ctx, const unsigned char *in, unsigned int inLen);
 
+    // Wraps plaintext in count layers: layer i is sealed with keys[i] (PEM public key) and carries
+    // addresses[i] (64 hex characters, stored as 32 bytes), so keys[count - 1] is the outermost layer.
+    // Each layer is a 2-byte big-endian size followed by an envelope of at most 65535 bytes.
+    // Returns a buffer the caller releases with delete[], and its length in outLen; on failure
+    // returns nullptr and sets outLen to -1.
     const unsigned char *SealOnion(const unsigned char *plaintext, unsigned int plaintextLen, const char **keys, const char **addresses, unsigned int count, int &outLen);
 
+    // The envelope size stored in an onion's 2-byte header (the whole onion is 2 bytes longer);
+    // 0 for nullptr.
     unsigned int DecodeOnionSize(const unsigned char *onion);
 
+    // Removes one layer with a private-key decryption context: returns the layer's 32-byte address
+    // followed by the next inner layer (or, for the innermost layer, the plaintext), owned by the
+    // context (see above); plaintextLen receives its length. On failure returns nullptr and sets
+    // plaintextLen to -1.
+    // The onion buffer must hold at least DecodeOnionSize(onion) + 2 bytes: the size is read from the
+    // onion itself and not checked against the buffer.
     const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned char *onion, int &plaintextLen);
 
-    bool RunVerification(CryptoContext *ctx, const unsigned char *in, unsigned int outLen);
+    // Verifies in = data | signature (as produced by a signature context) with a verification
+    // context; false if the signature does not match or on any failure.
+    bool RunVerification(CryptoContext *ctx, const unsigned char *in, unsigned int inLen);
+
+    // Size helpers. Results that depend on a key are -1 for an invalid key; a plaintext or open
+    // envelope size is negative when the ciphertext is too short to be valid.
 
     unsigned int GetAesGcmCiphertextSize(unsigned int plaintext);
 
@@ -72,6 +113,7 @@ extern "C"
 
     int GetAddressSize();
 
+    // The version of the OpenSSL headers the library was built against.
     const char *GetOpenSslVersion();
 }
 #endif
