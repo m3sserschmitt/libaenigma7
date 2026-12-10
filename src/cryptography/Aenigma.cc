@@ -114,6 +114,8 @@ static bool Seal(const unsigned char *in, unsigned int inLen, const char *key, c
 }
 
 #ifndef __ANDROID__
+// Lengths are measured one byte past the limit, so an over-long string is rejected by the
+// checks below instead of being silently truncated to its first MAX bytes.
 extern "C" bool SetMasterPassphraseName(const char *name)
 {
     if (not name)
@@ -121,7 +123,7 @@ extern "C" bool SetMasterPassphraseName(const char *name)
         return false;
     }
 
-    return PrivateKey::setMasterPassphraseName(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE));
+    return PrivateKey::setMasterPassphraseName(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
 }
 
 extern "C" int SearchPersistentMasterPassphrase()
@@ -141,7 +143,7 @@ extern "C" int CreateMasterPassphrase(const char *passphrase)
         return -1;
     }
 
-    return PrivateKey::createMasterPassphrase(passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE));
+    return PrivateKey::createMasterPassphrase(passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE + 1));
 }
 
 extern "C" int CreatePersistentMasterPassphrase(const char *passphrase)
@@ -151,7 +153,7 @@ extern "C" int CreatePersistentMasterPassphrase(const char *passphrase)
         return -1;
     }
 
-    return PrivateKey::createPersistentMasterPassphrase(passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE));
+    return PrivateKey::createPersistentMasterPassphrase(passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE + 1));
 }
 
 extern "C" bool RemoveMasterPassphrase()

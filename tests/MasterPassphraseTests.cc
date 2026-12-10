@@ -1,6 +1,7 @@
 #include "TestFramework.hh"
 #include "TestUtils.hh"
 #include "TestData.hh"
+#include "cryptography/Constants.hh"
 
 #include <openssl/bio.h>
 #include <openssl/evp.h>
@@ -193,6 +194,47 @@ TEST_CASE(MaxLengthMasterPassphraseDecryptsPrivateKey)
     Bytes out;
     CHECK(RunCopy(decrypt.get(), ciphertext.data(), (unsigned int)ciphertext.size(), out));
     CHECK(out == ToBytes(plaintext, plaintextLen));
+
+    RemoveMasterPassphrase();
+}
+
+TEST_CASE(OverlongMasterPassphraseIsRejected)
+{
+    // one byte past the limit must fail, not be stored truncated to the first GetKernelKeyMaxSize() bytes
+    REQUIRE(SetMasterPassphraseName(TestPassphraseName));
+    std::string passphrase(GetKernelKeyMaxSize() + 1, 'p');
+    CHECK(CreateMasterPassphrase(passphrase.c_str()) < 0);
+    CHECK(CreatePersistentMasterPassphrase(passphrase.c_str()) < 0);
+    CHECK(SearchMasterPassphrase() < 0);
+}
+
+TEST_CASE(EmptyMasterPassphraseIsRejected)
+{
+    REQUIRE(SetMasterPassphraseName(TestPassphraseName));
+    CHECK(CreateMasterPassphrase("") < 0);
+    CHECK(CreatePersistentMasterPassphrase("") < 0);
+}
+
+TEST_CASE(MasterPassphraseNameLengthLimits)
+{
+    std::string name(MASTER_PASSPHRASE_MAX_NAME_SIZE, 'n');
+    CHECK(SetMasterPassphraseName(name.c_str()));
+
+    // one byte past the limit must fail, not silently select a different (truncated) name
+    name.push_back('n');
+    CHECK(!SetMasterPassphraseName(name.c_str()));
+
+    CHECK(!SetMasterPassphraseName(""));
+}
+
+TEST_CASE(RejectedMasterPassphraseNameKeepsPreviousName)
+{
+    CreateMasterPassphraseOrSkip(privateKeyPassphrase);
+
+    std::string tooLong(MASTER_PASSPHRASE_MAX_NAME_SIZE + 1, 'n');
+    CHECK(!SetMasterPassphraseName(tooLong.c_str()));
+    CHECK(!SetMasterPassphraseName(""));
+    CHECK(SearchMasterPassphrase() > 0);
 
     RemoveMasterPassphrase();
 }

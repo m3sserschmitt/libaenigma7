@@ -46,7 +46,7 @@ int PrivateKey::readMasterPassphraseCallback(char *buf, int size, int rwflag, vo
 
 bool PrivateKey::setMasterPassphraseName(const char *name, size_t len)
 {
-    if (len > MASTER_PASSPHRASE_MAX_NAME_SIZE)
+    if (name == nullptr || len == 0 || len > MASTER_PASSPHRASE_MAX_NAME_SIZE)
     {
         return false;
     }
