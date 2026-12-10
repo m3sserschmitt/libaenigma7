@@ -106,7 +106,11 @@ EncrypterResult *EvpMdContext::decrypt(const EncrypterData *in)
 
     this->cleanup();
 
-    this->allocateMdContext();
+    if (not this->allocateMdContext())
+    {
+        return this->abort();
+    }
+
     this->allocateInSig(this->getKeySize());
 
     if (EVP_DigestVerifyInit((EVP_MD_CTX *)this->mdContext, nullptr, EVP_sha256(), nullptr, (EVP_PKEY *)this->getKey()->getKeyData()) != 1)

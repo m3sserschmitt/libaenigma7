@@ -6,21 +6,21 @@
 class SymmetricEvpCipherContext : public EvpCipherContext
 {
 private:
-    void encryptionAllocateMemory(const EncrypterData *in)
+    [[nodiscard]] bool encryptionAllocateMemory(const EncrypterData *in)
     {
         this->allocateIV();
         this->allocateOutBuffer(in->getDataSize());
         this->allocateTag();
-        this->allocateCipherContext();
+        return this->allocateCipherContext();
     }
 
-    void decryptionAllocateMemory(const EncrypterData *in)
+    [[nodiscard]] bool decryptionAllocateMemory(const EncrypterData *in)
     {
         unsigned int outBufferSize = in->getDataSize() - IV_SIZE - TAG_SIZE;
-        this->allocateCipherContext();
         this->allocateIV();
         this->allocateOutBuffer(outBufferSize);
         this->allocateTag();
+        return this->allocateCipherContext();
     }
 
     /**

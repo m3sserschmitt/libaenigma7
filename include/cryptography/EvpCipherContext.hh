@@ -16,7 +16,8 @@ protected:
 
     void freeCipherContext();
 
-    void allocateCipherContext();
+    // false if OpenSSL could not allocate the context (out of memory)
+    [[nodiscard]] bool allocateCipherContext();
 
     unsigned char * getTag() { return this->tag; }
 

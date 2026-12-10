@@ -65,11 +65,8 @@ extern "C" int CreateKernelKey(const char *keyMaterial, unsigned int keyMaterial
         return -1;
     }
 
-    if (keyctl(KEYCTL_LINK, handle, ring) == -1)
-    {
-        return -1;
-    }
-
+    // add_key has already linked the key into ring: a separate KEYCTL_LINK is redundant, and when it
+    // failed it returned -1 while leaving the new key in the keyring
     if (keyctl_setperm(handle, KEY_POS_VIEW | KEY_POS_READ | KEY_POS_WRITE | KEY_POS_SEARCH | KEY_POS_SETATTR) == -1)
     {
         keyctl(KEYCTL_INVALIDATE, handle);

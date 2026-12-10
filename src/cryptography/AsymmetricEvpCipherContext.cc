@@ -64,7 +64,10 @@ EncrypterResult *AsymmetricEvpCipherContext::decrypt(const EncrypterData *in)
 
     this->cleanup();
 
-    this->openEnvelopeAllocateMemory(in);
+    if (not this->openEnvelopeAllocateMemory(in))
+    {
+        return this->abort();
+    }
 
     int cipherLen;
     const unsigned char *ciphertext = this->readEnvelope(in, cipherLen);
@@ -123,7 +126,10 @@ EncrypterResult *AsymmetricEvpCipherContext::encrypt(const EncrypterData *in)
 
     this->cleanup();
 
-    this->sealEnvelopeAllocateMemory(in);
+    if (not this->sealEnvelopeAllocateMemory(in))
+    {
+        return this->abort();
+    }
 
     auto *pKey = (EVP_PKEY *)this->getKey()->getKeyData();
 

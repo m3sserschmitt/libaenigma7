@@ -61,7 +61,10 @@ EncrypterResult *SymmetricEvpCipherContext::encrypt(const EncrypterData *in)
 
     this->cleanup();
 
-    this->encryptionAllocateMemory(in);
+    if (not this->encryptionAllocateMemory(in))
+    {
+        return this->abort();
+    }
 
     // never encrypt without a fresh random IV: the buffer is uninitialised, and a repeated
     // or predictable GCM nonce breaks both confidentiality and authenticity
@@ -112,7 +115,10 @@ EncrypterResult *SymmetricEvpCipherContext::decrypt(const EncrypterData *in)
     }
 
     this->cleanup();
-    this->decryptionAllocateMemory(in);
+    if (not this->decryptionAllocateMemory(in))
+    {
+        return this->abort();
+    }
 
     int cipherLen;
     const unsigned char *ciphertext = this->readEncryptedData(in, cipherLen);

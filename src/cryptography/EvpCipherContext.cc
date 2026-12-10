@@ -10,10 +10,12 @@ void EvpCipherContext::freeCipherContext()
     this->cipherContext = nullptr;
 }
 
-void EvpCipherContext::allocateCipherContext()
+bool EvpCipherContext::allocateCipherContext()
 {
     this->freeCipherContext();
     this->cipherContext = EVP_CIPHER_CTX_new();
+
+    return this->cipherContext != nullptr;
 }
 
 bool EvpCipherContext::generateIV()

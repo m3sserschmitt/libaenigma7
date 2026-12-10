@@ -4,6 +4,7 @@
 
 #include <cstring>
 
+#include "FailingOpenSslContexts.hh"
 #include "InstrumentedAllocator.hh"
 
 // Fault injection: each test fails the 1st, 2nd, 3rd, ... C++ allocation of one API operation in
@@ -206,4 +207,55 @@ TEST_CASE(AllocationFailureReadingMasterPassphrase)
     ForEachAllocationFailure([] { return ContextOutcome(CreateAsymmetricDecryptionContext(privateKey)); });
 
     RemoveMasterPassphrase();
+}
+
+// OpenSSL reports an out-of-memory context allocation by returning nullptr; every operation must
+// fail cleanly instead of handing that nullptr to OpenSSL, and work again once allocation succeeds.
+TEST_CASE(OpenSslContextAllocationFailure)
+{
+    ContextPtr symmetricEnc(CreateSymmetricEncryptionContext(symmetricKey));
+    ContextPtr symmetricDec(CreateSymmetricDecryptionContext(symmetricKey));
+    ContextPtr asymmetricEnc(CreateAsymmetricEncryptionContext(publicKey));
+    ContextPtr asymmetricDec(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    ContextPtr sign(CreateSignatureContext(privateKey, privateKeyPassphrase));
+    ContextPtr verify(CreateVerificationContext(publicKey));
+    REQUIRE(symmetricEnc);
+    REQUIRE(symmetricDec);
+    REQUIRE(asymmetricEnc);
+    REQUIRE(asymmetricDec);
+    REQUIRE(sign);
+    REQUIRE(verify);
+
+    struct Operation
+    {
+        CryptoContext *ctx;
+        const unsigned char *in;
+        unsigned int inLen;
+    };
+    const Operation operations[] = {
+        {symmetricEnc.get(), plaintext, plaintextLen},
+        {symmetricDec.get(), symmetricCiphertext, symmetricCipherLen},
+        {asymmetricEnc.get(), plaintext, plaintextLen},
+        {asymmetricDec.get(), asymmetricCiphertext, asymmetricCipherLen},
+        {sign.get(), plaintext, plaintextLen},
+    };
+
+    for (const Operation &operation : operations)
+    {
+        int outLen = 0;
+        failing_openssl_contexts::FailContextAllocations(true);
+        const unsigned char *out = Run(operation.ctx, operation.in, operation.inLen, outLen);
+        failing_openssl_contexts::FailContextAllocations(false);
+        CHECK(out == nullptr);
+        CHECK(outLen == -1);
+
+        CHECK(Run(operation.ctx, operation.in, operation.inLen, outLen) != nullptr);
+        CHECK(outLen > 0);
+    }
+
+    failing_openssl_contexts::FailContextAllocations(true);
+    bool verified = RunVerification(verify.get(), signedData, signedDatalen);
+    failing_openssl_contexts::FailContextAllocations(false);
+    CHECK(!verified);
+    CHECK(RunVerification(verify.get(), signedData, signedDatalen));
 }

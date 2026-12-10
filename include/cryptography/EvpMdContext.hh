@@ -45,7 +45,8 @@ private:
 
     void freeMdContext();
 
-    bool allocateMdContext();
+    // false if OpenSSL could not allocate the context (out of memory)
+    [[nodiscard]] bool allocateMdContext();
 
     /**
      * @brief Check that the input is large enough to hold a signature (key size bytes).

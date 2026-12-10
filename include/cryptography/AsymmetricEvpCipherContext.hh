@@ -52,13 +52,13 @@ private:
         return false;
     }
 
-    void sealEnvelopeAllocateMemory(const EncrypterData *in)
+    [[nodiscard]] bool sealEnvelopeAllocateMemory(const EncrypterData *in)
     {
-        this->allocateCipherContext();
         this->allocateEncryptedKey();
         this->allocateIV();
         this->allocateOutBuffer(in->getDataSize());
         this->allocateTag();
+        return this->allocateCipherContext();
     }
 
     /**
@@ -73,14 +73,14 @@ private:
     }
 
     // callers must check hasEnvelopeMinimumSize first: the size computation is unsigned and would wrap
-    void openEnvelopeAllocateMemory(const EncrypterData *in)
+    [[nodiscard]] bool openEnvelopeAllocateMemory(const EncrypterData *in)
     {
         unsigned int outBufferSize = in->getDataSize() - this->getKeySize() - IV_SIZE - TAG_SIZE;
-        this->allocateCipherContext();
         this->allocateEncryptedKey();
         this->allocateIV();
         this->allocateOutBuffer(outBufferSize);
         this->allocateTag();
+        return this->allocateCipherContext();
     }
 
     [[nodiscard]] unsigned int calculateEnvelopeSize() const
