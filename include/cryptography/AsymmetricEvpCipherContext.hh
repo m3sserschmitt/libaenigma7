@@ -22,7 +22,7 @@ private:
         }
     }
 
-    bool allocateEncryptedKey()
+    [[nodiscard]] bool allocateEncryptedKey()
     {
         int pKeySize = this->getKeySize();
 
@@ -54,7 +54,11 @@ private:
 
     [[nodiscard]] bool sealEnvelopeAllocateMemory(const EncrypterData *in)
     {
-        this->allocateEncryptedKey();
+        if (not this->allocateEncryptedKey())
+        {
+            return false;
+        }
+
         this->allocateIV();
         this->allocateOutBuffer(in->getDataSize());
         this->allocateTag();
@@ -76,7 +80,11 @@ private:
     [[nodiscard]] bool openEnvelopeAllocateMemory(const EncrypterData *in)
     {
         unsigned int outBufferSize = in->getDataSize() - this->getKeySize() - IV_SIZE - TAG_SIZE;
-        this->allocateEncryptedKey();
+        if (not this->allocateEncryptedKey())
+        {
+            return false;
+        }
+
         this->allocateIV();
         this->allocateOutBuffer(outBufferSize);
         this->allocateTag();

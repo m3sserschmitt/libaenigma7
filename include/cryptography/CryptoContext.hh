@@ -83,11 +83,13 @@ public:
 
     bool run() { return this->notNullCryptoMachine() and this->cryptoMachine->run(); }
 
+    // reverse order of dependency: the machine uses the cipher, and the cipher uses the key, so
+    // nothing is ever left pointing at a freed object while it is being destroyed
     void cleanup()
     {
         this->freeCryptoMachine();
-        this->freeKey();
         this->freeCipher();
+        this->freeKey();
     }
 };
 
