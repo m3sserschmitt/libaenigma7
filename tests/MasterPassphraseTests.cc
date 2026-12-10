@@ -6,6 +6,13 @@
 #include <openssl/bio.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
+#include <thread>
+
+// only for the KEY_SPEC_THREAD_KEYRING constant; see KernelKeys.cc for the extern "C"
+extern "C"
+{
+#include <keyutils.h>
+}
 
 // The master passphrase lives in the kernel keyring (thread keyring, optionally linked to
 // the user's persistent keyring). Each test runs in its own process, so state does not leak
@@ -235,6 +242,87 @@ TEST_CASE(RejectedMasterPassphraseNameKeepsPreviousName)
     CHECK(!SetMasterPassphraseName(tooLong.c_str()));
     CHECK(!SetMasterPassphraseName(""));
     CHECK(SearchMasterPassphrase() > 0);
+
+    RemoveMasterPassphrase();
+}
+
+static bool DecryptsWithMasterPassphrase()
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey));
+    int outLen = 0;
+    return ctx && Run(ctx.get(), asymmetricCiphertext, asymmetricCipherLen, outLen) && outLen == (int)plaintextLen;
+}
+
+TEST_CASE(FailedSearchKeepsMasterPassphrase)
+{
+    CreateMasterPassphraseOrSkip(privateKeyPassphrase);
+
+    REQUIRE(SetMasterPassphraseName("AenigmaTestNoSuchPassphrase"));
+    CHECK(SearchMasterPassphrase() < 0);
+    CHECK(SearchPersistentMasterPassphrase() < 0);
+    CHECK(DecryptsWithMasterPassphrase());
+
+    // the handle still names the created key, so removal does not leave it in the keyring
+    CHECK(RemoveMasterPassphrase());
+    REQUIRE(SetMasterPassphraseName(TestPassphraseName));
+    CHECK(SearchMasterPassphrase() < 0);
+}
+
+TEST_CASE(FailedCreateKeepsMasterPassphrase)
+{
+    CreateMasterPassphraseOrSkip(privateKeyPassphrase);
+
+    CHECK(CreateMasterPassphrase("") < 0);
+    std::string tooLong(GetKernelKeyMaxSize() + 1, 'p');
+    CHECK(CreatePersistentMasterPassphrase(tooLong.c_str()) < 0);
+    CHECK(DecryptsWithMasterPassphrase());
+
+    RemoveMasterPassphrase();
+}
+
+TEST_CASE(OtherThreadsDoNotDisturbMasterPassphrase)
+{
+    CreateMasterPassphraseOrSkip(privateKeyPassphrase);
+
+    // the key lives in this thread's keyring: another thread can neither find nor use it, and its
+    // failed attempts must not reset this thread's handle
+    int otherSearch = 0;
+    bool otherDecrypted = true;
+    std::thread([&] {
+        otherSearch = SearchMasterPassphrase();
+        otherDecrypted = DecryptsWithMasterPassphrase();
+    }).join();
+
+    CHECK(otherSearch < 0);
+    CHECK(!otherDecrypted);
+    CHECK(DecryptsWithMasterPassphrase());
+
+    RemoveMasterPassphrase();
+}
+
+TEST_CASE(EachThreadUsesItsOwnMasterPassphrase)
+{
+    CreateMasterPassphraseOrSkip(privateKeyPassphrase);
+
+    // the name is shared: another thread creates its own key under the name set here and uses
+    // it, while this thread keeps using its own
+    bool otherCreated = false;
+    bool otherUsesSharedName = false;
+    bool otherDecrypted = true;
+    bool otherRemoved = false;
+    std::thread([&] {
+        int handle = CreateMasterPassphrase("wrong master passphrase");
+        otherCreated = handle > 0;
+        otherUsesSharedName = SearchKernelKey(TestPassphraseName, KEY_SPEC_THREAD_KEYRING) == handle;
+        otherDecrypted = DecryptsWithMasterPassphrase();
+        otherRemoved = RemoveMasterPassphrase();
+    }).join();
+
+    CHECK(otherCreated);
+    CHECK(otherUsesSharedName);
+    CHECK(!otherDecrypted);
+    CHECK(otherRemoved);
+    CHECK(DecryptsWithMasterPassphrase());
 
     RemoveMasterPassphrase();
 }

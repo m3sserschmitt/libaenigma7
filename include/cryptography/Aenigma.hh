@@ -7,6 +7,11 @@
 extern "C"
 {
 #ifndef __ANDROID__
+    // Master passphrase, used to decrypt private keys when no explicit passphrase is given.
+    // Threads: the name is shared by the whole process. The passphrase itself is per thread: it
+    // lives in the calling thread's kernel keyring, so each thread that decrypts with it must
+    // first create it or find it (Search...). A failed search or create keeps the thread's
+    // current master passphrase.
     bool SetMasterPassphraseName(const char *name);
 
     int SearchPersistentMasterPassphrase();

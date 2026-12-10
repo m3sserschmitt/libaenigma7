@@ -6,6 +6,7 @@
 
 #include <cstring>
 #include <openssl/bio.h>
+#include <pthread.h>
 #include <openssl/pem.h>
 
 #ifndef __ANDROID__
@@ -17,7 +18,34 @@ extern "C"
 
 char PrivateKey::masterPassphraseName[MASTER_PASSPHRASE_MAX_NAME_SIZE + 1] = MASTER_PASSPHRASE_DEFAULT_NAME;
 
-int PrivateKey::masterPassphraseHandle = -1;
+thread_local int PrivateKey::masterPassphraseHandle = -1;
+
+// a pthread mutex rather than std::mutex: locking reports errors instead of throwing, and
+// these functions sit behind the C API; statically initialised, so no initialisation order issue
+static pthread_mutex_t masterPassphraseNameMutex = PTHREAD_MUTEX_INITIALIZER;
+
+// in an unnamed namespace: a class cannot be static, and this keeps it private to this file
+namespace
+{
+    class MasterPassphraseNameLock
+    {
+    public:
+        MasterPassphraseNameLock() { pthread_mutex_lock(&masterPassphraseNameMutex); }
+        ~MasterPassphraseNameLock() { pthread_mutex_unlock(&masterPassphraseNameMutex); }
+        MasterPassphraseNameLock(const MasterPassphraseNameLock &) = delete;
+        MasterPassphraseNameLock &operator=(const MasterPassphraseNameLock &) = delete;
+    };
+}
+
+int PrivateKey::keepHandleOnSuccess(int handle)
+{
+    if (handle >= 0)
+    {
+        masterPassphraseHandle = handle;
+    }
+
+    return handle;
+}
 
 int PrivateKey::readMasterPassphraseCallback(char *buf, int size, int rwflag, void *u)
 {
@@ -50,6 +78,7 @@ bool PrivateKey::setMasterPassphraseName(const char *name, size_t len)
     {
         return false;
     }
+    MasterPassphraseNameLock lock;
     strncpy(masterPassphraseName, name, len);
     masterPassphraseName[len] = 0;
     return true;
@@ -57,22 +86,26 @@ bool PrivateKey::setMasterPassphraseName(const char *name, size_t len)
 
 int PrivateKey::searchPersistentMasterPassphrase()
 {
-    return (masterPassphraseHandle = SearchPersistentKernelKey(masterPassphraseName, KEY_SPEC_THREAD_KEYRING));
+    MasterPassphraseNameLock lock;
+    return keepHandleOnSuccess(SearchPersistentKernelKey(masterPassphraseName, KEY_SPEC_THREAD_KEYRING));
 }
 
 int PrivateKey::searchMasterPassphrase()
 {
-    return (masterPassphraseHandle = SearchKernelKey(masterPassphraseName, KEY_SPEC_THREAD_KEYRING));
+    MasterPassphraseNameLock lock;
+    return keepHandleOnSuccess(SearchKernelKey(masterPassphraseName, KEY_SPEC_THREAD_KEYRING));
 }
 
 int PrivateKey::createMasterPassphrase(const char *passphrase, size_t len)
 {
-    return (masterPassphraseHandle = CreateKernelKey(passphrase, len, masterPassphraseName, KEY_SPEC_THREAD_KEYRING));
+    MasterPassphraseNameLock lock;
+    return keepHandleOnSuccess(CreateKernelKey(passphrase, len, masterPassphraseName, KEY_SPEC_THREAD_KEYRING));
 }
 
 int PrivateKey::createPersistentMasterPassphrase(const char *passphrase, size_t len)
 {
-    return (masterPassphraseHandle = CreatePersistentKernelKey(passphrase, len, masterPassphraseName, KEY_SPEC_THREAD_KEYRING));
+    MasterPassphraseNameLock lock;
+    return keepHandleOnSuccess(CreatePersistentKernelKey(passphrase, len, masterPassphraseName, KEY_SPEC_THREAD_KEYRING));
 }
 
 bool PrivateKey::removeMasterPassphrase()

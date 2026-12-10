@@ -51,6 +51,11 @@ else ()
     target_link_libraries(aenigma keyutils)
     target_link_libraries(aenigma7 keyutils)
 
+    # the master passphrase name is guarded by a pthread mutex (PrivateKey.cc)
+    find_package(Threads REQUIRED)
+    target_link_libraries(aenigma Threads::Threads)
+    target_link_libraries(aenigma7 Threads::Threads)
+
     add_executable(aenigma_test
     ./tests/TestMain.cc
     ./tests/ApiTests.cc
@@ -63,7 +68,7 @@ else ()
     set_target_properties(aenigma_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     target_compile_definitions(aenigma_test PRIVATE AENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
     # crypto is linked directly so tests can control OpenSSL (e.g. make RAND_bytes fail)
-    target_link_libraries(aenigma_test aenigma crypto)
+    target_link_libraries(aenigma_test aenigma crypto Threads::Threads)
 
     # separate executable: it replaces the global allocator (tests/InstrumentedAllocator.hh) to inject
     # allocation failures and to check that secrets are wiped before memory is freed; it also
