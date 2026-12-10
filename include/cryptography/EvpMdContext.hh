@@ -10,14 +10,17 @@ private:
 
     unsigned char *inSig;
     unsigned int inSigLen;
+    unsigned int inSigCapacity; // bytes allocated
 
     void freeInSig()
     {
         if (this->inSig)
         {
-            memset(this->inSig, 0, this->inSigLen);
+            SecureWipe(this->inSig, this->inSigCapacity);
             delete[] this->inSig;
             this->inSig = nullptr;
+            this->inSigLen = 0;
+            this->inSigCapacity = 0;
         }
     }
 
@@ -25,6 +28,7 @@ private:
     {
         this->freeInSig();
         this->inSig = new unsigned char[len + 1];
+        this->inSigCapacity = len + 1;
     }
 
     bool writeInSig(const unsigned char *inSigData, unsigned int len)
@@ -80,6 +84,7 @@ public:
         this->mdContext = nullptr;
         this->inSig = nullptr;
         this->inSigLen = 0;
+        this->inSigCapacity = 0;
     }
 
     ~EvpMdContext() override

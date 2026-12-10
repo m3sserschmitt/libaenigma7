@@ -17,10 +17,12 @@ EncrypterResult *EvpMdContext::createSignedData(const EncrypterData *in) const
     }
     catch (...)
     {
+        SecureWipe(signedData, signedDataSize);
         delete[] signedData;
         throw;
     }
 
+    SecureWipe(signedData, signedDataSize);
     delete[] signedData;
 
     return result;

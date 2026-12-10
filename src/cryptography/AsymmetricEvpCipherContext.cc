@@ -22,12 +22,12 @@ EncrypterResult *AsymmetricEvpCipherContext::createEnvelope() const
     }
     catch (...)
     {
-        memset(envelope, 0, envelopeSize);
+        SecureWipe(envelope, envelopeSize);
         delete[] envelope;
         throw;
     }
 
-    memset(envelope, 0, envelopeSize);
+    SecureWipe(envelope, envelopeSize);
     delete[] envelope;
 
     return result;

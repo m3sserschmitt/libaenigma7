@@ -8,15 +8,17 @@ class AsymmetricEvpCipherContext : public EvpCipherContext
 private:
     unsigned char *encryptedKey;
     int encryptedKeyLength;
+    unsigned int encryptedKeyCapacity; // bytes allocated
 
     void freeEncryptedKey()
     {
         if (this->encryptedKey)
         {
-            memset(encryptedKey, 0, SYMMETRIC_KEY_SIZE);
-            delete[] encryptedKey;
+            SecureWipe(this->encryptedKey, this->encryptedKeyCapacity);
+            delete[] this->encryptedKey;
             this->encryptedKey = nullptr;
             this->encryptedKeyLength = 0;
+            this->encryptedKeyCapacity = 0;
         }
     }
 
@@ -32,6 +34,7 @@ private:
         this->freeEncryptedKey();
         this->encryptedKey = new unsigned char[pKeySize + 1];
         this->encryptedKeyLength = 0;
+        this->encryptedKeyCapacity = pKeySize + 1;
 
         return true;
     }
@@ -118,6 +121,7 @@ public:
     {
         this->encryptedKey = nullptr;
         this->encryptedKeyLength = 0;
+        this->encryptedKeyCapacity = 0;
     }
 
     ~AsymmetricEvpCipherContext() override { this->freeEncryptedKey(); }

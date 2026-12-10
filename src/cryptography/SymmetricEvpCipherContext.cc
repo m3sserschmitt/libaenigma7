@@ -20,12 +20,12 @@ EncrypterResult *SymmetricEvpCipherContext::createEncryptedData() const
     }
     catch (...)
     {
-        memset(finalData, 0, finalDataSize);
+        SecureWipe(finalData, finalDataSize);
         delete[] finalData;
         throw;
     }
 
-    memset(finalData, 0, finalDataSize);
+    SecureWipe(finalData, finalDataSize);
     delete[] finalData;
 
     return result;

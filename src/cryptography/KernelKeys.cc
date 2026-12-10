@@ -1,6 +1,7 @@
 #ifndef __ANDROID__
 #include "cryptography/KernelKeys.hh"
 #include "cryptography/Constants.hh"
+#include "cryptography/SecureMemory.hh"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -91,14 +92,15 @@ extern "C" int ReadKernelKey(int keyId, char *data)
 
     if (bytesRead < 0 || bytesRead > MAX_KERNEL_KEY_SIZE)
     {
-        memset(buffer, 0, sizeof(buffer));
+        SecureWipe(buffer, sizeof(buffer));
         return -1;
     }
 
     memcpy(data, buffer, bytesRead);
     data[bytesRead] = 0;
 
-    memset(buffer, 0, sizeof(buffer));
+    // a plain memset of a stack buffer that is about to go out of scope is easily optimised away
+    SecureWipe(buffer, sizeof(buffer));
 
     return bytesRead;
 }

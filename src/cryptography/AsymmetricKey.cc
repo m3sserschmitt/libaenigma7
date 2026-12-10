@@ -1,4 +1,5 @@
 #include "cryptography/AsymmetricKey.hh"
+#include "cryptography/SecureMemory.hh"
 
 #include <cstring>
 #include <openssl/bio.h>
@@ -29,7 +30,7 @@ void AsymmetricKey::FreePassphraseBuffer(char *passphrase, int size)
 {
     if (passphrase)
     {
-        memset(passphrase, 0, size);
+        SecureWipe(passphrase, size);
         delete[] passphrase;
     }
 }

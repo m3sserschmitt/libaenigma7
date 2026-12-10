@@ -3,6 +3,7 @@
 
 #include "Key.hh"
 #include "Constants.hh"
+#include "SecureMemory.hh"
 #include <cstring>
 
 class SymmetricKey : public Key
@@ -25,7 +26,7 @@ private:
     {
         if (this->notNullKeyData())
         {
-            memset(this->key, 0, SYMMETRIC_KEY_SIZE);
+            SecureWipe(this->key, SYMMETRIC_KEY_SIZE);
         }
     }
 

@@ -18,6 +18,7 @@ add_library(aenigma SHARED
 ./src/cryptography/PrivateKey.cc
 ./src/cryptography/KernelKeys.cc
 ./src/cryptography/Aenigma.cc
+./src/cryptography/SecureMemory.cc
 )
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -42,6 +43,7 @@ else ()
     ./src/cryptography/PrivateKey.cc
     ./src/cryptography/KernelKeys.cc
     ./src/cryptography/Aenigma.cc
+    ./src/cryptography/SecureMemory.cc
     )
     target_link_libraries(aenigma crypto)
     target_link_libraries(aenigma7 crypto)
@@ -63,10 +65,13 @@ else ()
     # crypto is linked directly so tests can control OpenSSL (e.g. make RAND_bytes fail)
     target_link_libraries(aenigma_test aenigma crypto)
 
-    # separate executable: it replaces the global allocator to inject allocation failures
+    # separate executable: it replaces the global allocator (tests/InstrumentedAllocator.hh) to inject
+    # allocation failures and to check that secrets are wiped before memory is freed
     add_executable(aenigma_alloc_test
     ./tests/TestMain.cc
+    ./tests/InstrumentedAllocator.cc
     ./tests/AllocationFailureTests.cc
+    ./tests/MemoryWipeTests.cc
     )
     set_target_properties(aenigma_alloc_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     target_compile_definitions(aenigma_alloc_test PRIVATE AENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")

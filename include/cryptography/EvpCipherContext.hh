@@ -57,7 +57,7 @@ protected:
 
         if (ivData)
         {
-            memset(ivData, 0, IV_SIZE);
+            SecureWipe(ivData, IV_SIZE);
             delete[] ivData;
             this->iv = nullptr;
         }
@@ -79,7 +79,7 @@ protected:
 
         if (tagData)
         {
-            memset(tagData, 0, TAG_SIZE);
+            SecureWipe(tagData, TAG_SIZE);
             delete[] tagData;
             this->tag = nullptr;
         }

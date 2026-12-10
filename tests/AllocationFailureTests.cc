@@ -2,65 +2,19 @@
 #include "TestUtils.hh"
 #include "TestData.hh"
 
-#include <cstdlib>
 #include <cstring>
-#include <new>
 
-// Fault injection for C++ allocations: this executable replaces the global allocation functions,
-// which also replaces them for libaenigma (symbol interposition). Each test fails the 1st, 2nd,
-// 3rd, ... allocation of one API operation in turn and checks that:
+#include "InstrumentedAllocator.hh"
+
+// Fault injection: each test fails the 1st, 2nd, 3rd, ... C++ allocation of one API operation in
+// turn (see InstrumentedAllocator.hh) and checks that:
 //   - no exception escapes the C API (std::bad_alloc through extern "C" is undefined behaviour),
 //   - the operation reports its documented failure value instead of a partial result,
 //   - nothing leaks (LeakSanitizer, in the AENIGMA_ENABLE_SANITIZERS build),
 //   - the context keeps working once allocations succeed again.
 // OpenSSL allocates with malloc and reports failures through return codes, so it is not affected.
-//
-// Kept in its own executable so the replaced allocator never affects the main test suite.
 
-namespace
-{
-    long allocationsBeforeFailure = -1; // -1: never fail
-    bool failureInjected = false;
-
-    void *Allocate(size_t size)
-    {
-        if (allocationsBeforeFailure == 0)
-        {
-            // fail exactly one allocation; later ones (e.g. on cleanup paths) succeed
-            allocationsBeforeFailure = -1;
-            failureInjected = true;
-            return nullptr;
-        }
-
-        if (allocationsBeforeFailure > 0)
-        {
-            allocationsBeforeFailure--;
-        }
-
-        return malloc(size ? size : 1);
-    }
-
-    void *AllocateOrThrow(size_t size)
-    {
-        void *memory = Allocate(size);
-        if (!memory)
-        {
-            throw std::bad_alloc();
-        }
-        return memory;
-    }
-}
-
-void *operator new(size_t size) { return AllocateOrThrow(size); }
-void *operator new[](size_t size) { return AllocateOrThrow(size); }
-void *operator new(size_t size, const std::nothrow_t &) noexcept { return Allocate(size); }
-void *operator new[](size_t size, const std::nothrow_t &) noexcept { return Allocate(size); }
-void operator delete(void *memory) noexcept { free(memory); }
-void operator delete[](void *memory) noexcept { free(memory); }
-void operator delete(void *memory, size_t) noexcept { free(memory); }
-void operator delete[](void *memory, size_t) noexcept { free(memory); }
-void operator delete(void *memory, const std::nothrow_t &) noexcept { free(memory); }
-void operator delete[](void *memory, const std::nothrow_t &) noexcept { free(memory); }
+using namespace instrumented_allocator;
 
 enum class Outcome
 {
@@ -78,8 +32,7 @@ static void ForEachAllocationFailure(Operation operation)
 {
     for (long failAt = 0; failAt < MaxAllocationsPerOperation; failAt++)
     {
-        allocationsBeforeFailure = failAt;
-        failureInjected = false;
+        FailAllocationAfter(failAt);
 
         bool escaped = false;
         Outcome outcome = Outcome::Inconsistent;
@@ -92,7 +45,8 @@ static void ForEachAllocationFailure(Operation operation)
             escaped = true;
         }
 
-        allocationsBeforeFailure = -1;
+        bool failureInjected = FailureInjected();
+        FailAllocationAfter(-1);
 
         if (escaped or outcome == Outcome::Inconsistent or (failureInjected and outcome != Outcome::FailedCleanly))
         {
