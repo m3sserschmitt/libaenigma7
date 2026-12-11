@@ -8,6 +8,9 @@ if(AENIGMA_ENABLE_SANITIZERS)
     add_link_options(-fsanitize=address,undefined)
 endif()
 
+# compiler warnings for every target built here (GCC and Clang, including the Android NDK)
+set(AENIGMA_WARNING_FLAGS $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra>)
+
 add_library(aenigma SHARED 
 ./src/cryptography/AsymmetricKey.cc
 ./src/cryptography/AsymmetricEvpCipherContext.cc
@@ -24,6 +27,7 @@ add_library(aenigma SHARED
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 set_target_properties(aenigma PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
+target_compile_options(aenigma PRIVATE ${AENIGMA_WARNING_FLAGS})
 
 if(ANDROID)
     include_directories(${OPENSSL_ROOT_DIR}/include)
@@ -45,6 +49,8 @@ else ()
     ./src/cryptography/Aenigma.cc
     ./src/cryptography/SecureMemory.cc
     )
+    target_compile_options(aenigma7 PRIVATE ${AENIGMA_WARNING_FLAGS})
+
     target_link_libraries(aenigma crypto)
     target_link_libraries(aenigma7 crypto)
 
@@ -66,6 +72,7 @@ else ()
     ./tests/MasterPassphraseTests.cc
     )
     set_target_properties(aenigma_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(aenigma_test PRIVATE ${AENIGMA_WARNING_FLAGS})
     target_compile_definitions(aenigma_test PRIVATE AENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
     # crypto is linked directly so tests can control OpenSSL (e.g. make RAND_bytes fail)
     target_link_libraries(aenigma_test aenigma crypto Threads::Threads)
@@ -81,6 +88,7 @@ else ()
     ./tests/MemoryWipeTests.cc
     )
     set_target_properties(aenigma_alloc_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(aenigma_alloc_test PRIVATE ${AENIGMA_WARNING_FLAGS})
     target_compile_definitions(aenigma_alloc_test PRIVATE AENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(aenigma_alloc_test aenigma crypto ${CMAKE_DL_LIBS})
 

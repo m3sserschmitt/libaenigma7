@@ -15,8 +15,7 @@ char *AsymmetricKey::AllocatePassphraseBuffer(const char *passphrase, int &outSi
 
     outSize = (int)strlen(passphrase);
     char *newBuffer = new char[outSize + 1];
-    strncpy(newBuffer, passphrase, outSize);
-    newBuffer[outSize] = 0;
+    memcpy(newBuffer, passphrase, outSize + 1); // the length is known: copy the terminator with it
 
     return newBuffer;
 }

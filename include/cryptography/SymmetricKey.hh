@@ -47,9 +47,14 @@ public:
         this->writeKeyData(keyData);
     }
 
-    bool setKeyData(const unsigned char *keyData, unsigned int keyLen, const char *passphrase) override { return this->writeKeyData(keyData); }
+    // a symmetric key is exactly SYMMETRIC_KEY_SIZE raw bytes: any other length would be over-read
+    // or silently cut, so it is rejected; there is no passphrase
+    bool setKeyData(const unsigned char *keyData, unsigned int keyLen, const char *) override
+    {
+        return keyLen == SYMMETRIC_KEY_SIZE and this->writeKeyData(keyData);
+    }
 
-    bool readKeyFile(const char *path, const char *passphrase) override { return false; }
+    bool readKeyFile(const char *, const char *) override { return false; }
 
     [[nodiscard]] const void *getKeyData() const override { return this->key; }
 

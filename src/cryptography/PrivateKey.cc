@@ -47,7 +47,7 @@ int PrivateKey::keepHandleOnSuccess(int handle)
     return handle;
 }
 
-int PrivateKey::readMasterPassphraseCallback(char *buf, int size, int rwflag, void *u)
+int PrivateKey::readMasterPassphraseCallback(char *buf, int size, int, void *)
 {
     if (masterPassphraseHandle < 0 || buf == nullptr || size <= 0)
     {
@@ -78,8 +78,9 @@ bool PrivateKey::setMasterPassphraseName(const char *name, size_t len)
     {
         return false;
     }
+    // len was checked above and the buffer has room for the terminator, written below
     MasterPassphraseNameLock lock;
-    strncpy(masterPassphraseName, name, len);
+    memcpy(masterPassphraseName, name, len);
     masterPassphraseName[len] = 0;
     return true;
 }
