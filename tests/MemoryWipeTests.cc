@@ -210,3 +210,21 @@ TEST_CASE(PassphraseCopyIsWiped)
 
     CHECK(unwiped == 0);
 }
+
+TEST_CASE(FailedOnionSealWipesPayload)
+{
+    // an EC key passes SealOnion's size check, so the payload is copied into the layer buffer, but
+    // sealing then fails: the buffer is released holding the plaintext unless it is wiped
+    bool failed = false;
+    size_t unwiped = UnwipedCopies(SecretTail(), SecretTailLen, [&] {
+        const char *keys[] = {ecPublicKey};
+        const char *addresses[] = {address};
+        int onionLength = 0;
+        const unsigned char *sealed = SealOnion(Secret(), SecretLen, keys, addresses, 1, onionLength);
+        failed = sealed == nullptr and onionLength == -1;
+        FreeOnion(sealed);
+    });
+
+    CHECK(failed);
+    CHECK(unwiped == 0);
+}

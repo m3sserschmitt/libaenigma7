@@ -1,6 +1,7 @@
 #include "cryptography/Aenigma.hh"
 #include "cryptography/PublicKey.hh"
 #include "cryptography/CryptoContextBuilder.hh"
+#include "cryptography/SecureMemory.hh"
 #include <climits>
 #include <memory>
 #include <openssl/crypto.h>
@@ -339,6 +340,23 @@ extern "C" const unsigned char *UnsealOnionEx(CryptoContext *ctx, const unsigned
     return Run(ctx, onion + ONION_LENGTH_BYTES, cipherLen, plaintextLen);
 }
 
+// Owns a layer buffer while it is being sealed: Seal copies the payload in before encrypting it, so a
+// layer released on failure (or by an exception) may still hold plaintext and is wiped first.
+struct WipingDelete
+{
+    size_t size;
+    void operator()(unsigned char *buffer) const
+    {
+        if (buffer)
+        {
+            SecureWipe(buffer, size);
+        }
+        delete[] buffer;
+    }
+};
+
+typedef std::unique_ptr<unsigned char[], WipingDelete> LayerBuffer;
+
 extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsigned int plaintextLen, const char **keys, const char **addresses, unsigned int count, int &outLen)
 {
     // a null payload is only valid as an empty payload; an onion needs at least one layer
@@ -350,8 +368,8 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
 
     try
     {
-        // the latest sealed layer; it is the input of the next one and is freed on any failure
-        std::unique_ptr<unsigned char[]> sealed;
+        // the latest sealed layer; it is the input of the next one and is wiped and freed on any failure
+        LayerBuffer sealed(nullptr, WipingDelete{0});
 
         for (unsigned int i = 0; i < count; i++)
         {
@@ -363,7 +381,7 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
                 return nullptr;
             }
 
-            std::unique_ptr<unsigned char[]> layer(new unsigned char[onionSize]);
+            LayerBuffer layer(new unsigned char[onionSize], WipingDelete{(size_t)onionSize});
 
             if (not Seal(plaintext, plaintextLen, keys[i], addresses[i], layer.get(), outLen) or outLen < 0)
             {
@@ -376,7 +394,8 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
             plaintextLen = outLen;
         }
 
-        // allocated with new[]: the caller releases it with FreeOnion (or delete[])
+        // allocated with new[] and handed over without wiping: the caller releases it with FreeOnion
+        // (or delete[])
         return sealed.release();
     }
     catch (...)
