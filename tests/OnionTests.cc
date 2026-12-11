@@ -198,6 +198,21 @@ TEST_CASE(OnionDecodeSize)
     CHECK(DecodeOnionSize(nullptr) == 0);
 }
 
+TEST_CASE(OnionDecodeSizeEveryHeaderValue)
+{
+    // the header is 2 bytes, big-endian: check every value it can hold
+    unsigned int mismatches = 0;
+    for (unsigned int size = 0; size <= MAX_ONION_ENVELOPE_SIZE; size++)
+    {
+        const unsigned char header[] = {(unsigned char)(size >> 8), (unsigned char)(size & 0xFF)};
+        if (DecodeOnionSize(header) != size)
+        {
+            mismatches++;
+        }
+    }
+    CHECK(mismatches == 0);
+}
+
 TEST_CASE(OnionSealFailsCleanlyWhenEncryptionFails)
 {
     // an EC key passes the size pre-check (GetPKeySize > 0) but envelope sealing rejects it

@@ -2,7 +2,6 @@
 #include "cryptography/PublicKey.hh"
 #include "cryptography/CryptoContextBuilder.hh"
 #include <climits>
-#include <cmath>
 #include <memory>
 #include <openssl/opensslv.h>
 
@@ -50,10 +49,14 @@ static bool Sha256HexToBytes(const char *sha256Hex, unsigned char *out)
     return true;
 }
 
+// big-endian, ONION_LENGTH_BYTES bytes; callers keep size within MAX_ONION_ENVELOPE_SIZE
 static void EncodeOnionSize(unsigned int size, unsigned char *out)
 {
-    out[0] = size / 256;
-    out[1] = size % 256;
+    for (int i = ONION_LENGTH_BYTES - 1; i >= 0; i--)
+    {
+        out[i] = (unsigned char)(size & 0xFF);
+        size >>= 8;
+    }
 }
 
 static int GetOnionSize(unsigned int plaintextLen, const char *key)
@@ -292,10 +295,11 @@ extern "C" unsigned int DecodeOnionSize(const unsigned char *onion)
         return 0;
     }
 
+    // big-endian, the inverse of EncodeOnionSize; integer shifts, no floating point
     unsigned int size = 0;
     for (int i = 0; i < ONION_LENGTH_BYTES; i++)
     {
-        size += (unsigned int)onion[i] * (unsigned int)pow(256, ONION_LENGTH_BYTES - i - 1);
+        size = (size << 8) | onion[i];
     }
 
     return size;
