@@ -3,7 +3,7 @@
 #include "cryptography/CryptoContextBuilder.hh"
 #include <climits>
 #include <memory>
-#include <openssl/opensslv.h>
+#include <openssl/crypto.h>
 
 static int HexDigitValue(char c)
 {
@@ -414,5 +414,6 @@ extern "C" int GetAddressSize()
 
 extern "C" const char *GetOpenSslVersion()
 {
-    return OPENSSL_VERSION_TEXT;
+    // the libcrypto loaded at run time, which can differ from the headers the library was built with
+    return OpenSSL_version(OPENSSL_VERSION);
 }

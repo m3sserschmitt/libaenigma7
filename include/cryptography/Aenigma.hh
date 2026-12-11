@@ -113,7 +113,7 @@ extern "C"
 
     int GetAddressSize();
 
-    // The version of the OpenSSL headers the library was built against.
+    // The version of the OpenSSL library (libcrypto) loaded at run time, e.g. "OpenSSL 3.0.2 15 Mar 2022".
     const char *GetOpenSslVersion();
 }
 #endif

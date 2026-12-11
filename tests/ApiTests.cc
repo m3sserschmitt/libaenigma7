@@ -3,6 +3,7 @@
 #include "TestData.hh"
 
 #include <cstring>
+#include <openssl/crypto.h>
 
 // Size helpers, version info and generic API behaviour shared by all context types.
 
@@ -53,6 +54,8 @@ TEST_CASE(OpenSslVersion)
     const char *version = GetOpenSslVersion();
     REQUIRE(version);
     CHECK(strncmp(version, "OpenSSL", 7) == 0);
+    // reports the libcrypto actually loaded, not the headers the library was compiled against
+    CHECK(strcmp(version, OpenSSL_version(OPENSSL_VERSION)) == 0);
 }
 
 TEST_CASE(NullContextIsRejected)
