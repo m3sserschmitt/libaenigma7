@@ -376,7 +376,7 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
             plaintextLen = outLen;
         }
 
-        // allocated with new[]: the caller releases it with delete[]
+        // allocated with new[]: the caller releases it with FreeOnion (or delete[])
         return sealed.release();
     }
     catch (...)
@@ -384,6 +384,12 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
         outLen = -1;
         return nullptr;
     }
+}
+
+extern "C" void FreeOnion(const unsigned char *onion)
+{
+    // ciphertext only (the sealed payload and addresses are encrypted), so it is not wiped
+    delete[] onion;
 }
 
 extern "C" unsigned int GetAesGcmCiphertextSize(unsigned int plaintext)

@@ -168,7 +168,7 @@ TEST_CASE(AllocationFailureInOnionOperations)
         int onionLength = 0;
         const unsigned char *sealed = SealOnion(plaintext, plaintextLen, keys, addresses, 2, onionLength);
         Outcome outcome = RunOutcome(sealed, onionLength, nullptr, 652);
-        delete[] sealed;
+        FreeOnion(sealed);
         return outcome;
     });
 

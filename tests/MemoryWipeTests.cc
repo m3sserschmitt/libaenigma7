@@ -194,7 +194,7 @@ TEST_CASE(OnionRoundTripWipesPayload)
 
         FreeContext(outer);
         FreeContext(inner);
-        delete[] sealed; // ciphertext only
+        FreeOnion(sealed); // ciphertext only
     });
 
     CHECK(roundTrip);

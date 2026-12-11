@@ -11,7 +11,8 @@
 //     stay valid until the next call that runs the same context (Run, RunEx, RunVerification,
 //     UnsealOnionEx, whether it succeeds or fails) or until FreeContext; then they are wiped and
 //     freed. Copy what must outlive that.
-//   - The buffer returned by SealOnion belongs to the caller, who releases it with delete[].
+//   - The buffer returned by SealOnion belongs to the caller, who releases it with FreeOnion (or,
+//     as before 7.2, with delete[]).
 //   - A context may be used by one thread at a time; different threads may use different contexts.
 extern "C"
 {
@@ -76,9 +77,14 @@ extern "C"
     // Wraps plaintext in count layers: layer i is sealed with keys[i] (PEM public key) and carries
     // addresses[i] (64 hex characters, stored as 32 bytes), so keys[count - 1] is the outermost layer.
     // Each layer is a 2-byte big-endian size followed by an envelope of at most 65535 bytes.
-    // Returns a buffer the caller releases with delete[], and its length in outLen; on failure
+    // Returns a buffer the caller releases with FreeOnion, and its length in outLen; on failure
     // returns nullptr and sets outLen to -1.
     const unsigned char *SealOnion(const unsigned char *plaintext, unsigned int plaintextLen, const char **keys, const char **addresses, unsigned int count, int &outLen);
+
+    // Releases an onion returned by SealOnion; nullptr is ignored. The library frees it with the
+    // allocator that created it, so callers need not (and from C, JNI or other languages cannot)
+    // use delete[]; delete[] keeps working for C++ clients that already use it.
+    void FreeOnion(const unsigned char *onion);
 
     // The envelope size stored in an onion's 2-byte header (the whole onion is 2 bytes longer);
     // 0 for nullptr.

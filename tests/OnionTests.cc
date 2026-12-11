@@ -509,3 +509,31 @@ TEST_CASE(UnsealOnionWithoutLengthStillWorks)
     CHECK(!UnsealOnion(nullptr, onion, len));
     CHECK(len == -1);
 }
+
+TEST_CASE(FreeOnionReleasesSealedOnions)
+{
+    const char *keys[] = {publicKey, publicKey2};
+    const char *addresses[] = {address, address};
+
+    // under AddressSanitizer a mismatched or double release, or a leak, fails this test
+    for (unsigned int count : {1u, 2u})
+    {
+        int onionLength = 0;
+        const unsigned char *sealed = SealOnion(plaintext, plaintextLen, keys, addresses, count, onionLength);
+        REQUIRE(sealed);
+        FreeOnion(sealed);
+    }
+
+    FreeOnion(nullptr);
+}
+
+TEST_CASE(SealedOnionCanStillBeReleasedWithDeleteArray)
+{
+    // clients written before FreeOnion existed release the onion with delete[]
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+    int onionLength = 0;
+    const unsigned char *sealed = SealOnion(plaintext, plaintextLen, keys, addresses, 1, onionLength);
+    REQUIRE(sealed);
+    delete[] sealed;
+}
