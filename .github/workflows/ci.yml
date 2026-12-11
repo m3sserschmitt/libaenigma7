@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a newer push to the same branch or pull request cancels the run still going for the older one
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # keyring tests fail instead of skipping: the runners provide kernel keyrings
+  AENIGMA_TEST_REQUIRE_KEYRING: "1"
+  # sanitizer settings; ignored by builds without that sanitizer
+  UBSAN_OPTIONS: print_stacktrace=1
+  TSAN_OPTIONS: halt_on_error=1 second_deadlock_stack=1
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: GCC Release (Ubuntu 22.04)
+            os: ubuntu-22.04
+            cc: gcc
+            cxx: g++
+            build_type: Release
+            cmake_args: ""
+          - name: GCC Release (Ubuntu 24.04)
+            os: ubuntu-24.04
+            cc: gcc
+            cxx: g++
+            build_type: Release
+            cmake_args: ""
+          - name: Clang Release (Ubuntu 24.04)
+            os: ubuntu-24.04
+            cc: clang
+            cxx: clang++
+            build_type: Release
+            cmake_args: ""
+          - name: ASan + UBSan (Ubuntu 24.04)
+            os: ubuntu-24.04
+            cc: gcc
+            cxx: g++
+            build_type: Debug
+            cmake_args: -DAENIGMA_ENABLE_SANITIZERS=ON
+            sanitizer: true
+          - name: TSan (Ubuntu 24.04)
+            os: ubuntu-24.04
+            cc: gcc
+            cxx: g++
+            build_type: Debug
+            cmake_args: -DAENIGMA_ENABLE_TSAN=ON
+            sanitizer: true
+
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake libssl-dev libkeyutils-dev ${{ matrix.cc == 'clang' && 'clang' || 'g++' }}
+
+      # the runners' kernels randomise mmap with more bits than the sanitizer runtimes of these
+      # compilers expect, which makes them abort at start-up ("unexpected memory mapping")
+      - name: Reduce address space randomisation for sanitizers
+        if: matrix.sanitizer
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DCMAKE_CXX_FLAGS=-Werror
+          ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
