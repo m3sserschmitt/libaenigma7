@@ -54,10 +54,10 @@ int PrivateKey::readMasterPassphraseCallback(char *buf, int size, int, void *)
         return -1;
     }
 
-    // ReadKernelKey writes up to MAX_KERNEL_KEY_SIZE bytes plus a terminator, but OpenSSL only
-    // guarantees `size` bytes in buf: read into our own buffer, then copy what fits
+    // the kernel key is read with its terminator, which OpenSSL does not want and may not have room
+    // for in buf (it guarantees `size` bytes): read into our own buffer, then copy what fits
     char passphrase[MAX_KERNEL_KEY_SIZE + 1];
-    int passphraseLen = ReadKernelKey(masterPassphraseHandle, passphrase);
+    int passphraseLen = ReadKernelKeyEx(masterPassphraseHandle, passphrase, sizeof(passphrase));
 
     // a truncated passphrase is a wrong passphrase: fail instead of passing part of it
     if (passphraseLen < 0 || passphraseLen > size)

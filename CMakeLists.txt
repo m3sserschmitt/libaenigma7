@@ -91,6 +91,7 @@ else ()
     ./tests/OnionTests.cc
     ./tests/MasterPassphraseTests.cc
     ./tests/ConcurrencyTests.cc
+    ./tests/KernelKeysTests.cc
     )
     set_target_properties(aenigma_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     target_compile_options(aenigma_test PRIVATE ${AENIGMA_WARNING_FLAGS})

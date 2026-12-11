@@ -76,9 +76,9 @@ extern "C" int CreateKernelKey(const char *keyMaterial, unsigned int keyMaterial
     return handle;
 }
 
-extern "C" int ReadKernelKey(int keyId, char *data)
+extern "C" int ReadKernelKeyEx(int keyId, char *data, unsigned int dataCapacity)
 {
-    if (keyId < 0 || data == NULL)
+    if (keyId < 0 || data == NULL || dataCapacity == 0)
     {
         return -1;
     }
@@ -87,7 +87,8 @@ extern "C" int ReadKernelKey(int keyId, char *data)
     char buffer[MAX_KERNEL_KEY_SIZE + 1];
     ssize_t bytesRead = keyctl_read(keyId, buffer, MAX_KERNEL_KEY_SIZE);
 
-    if (bytesRead < 0 || bytesRead > MAX_KERNEL_KEY_SIZE)
+    // the key and its terminator must fit in data: otherwise nothing is written
+    if (bytesRead < 0 || bytesRead > MAX_KERNEL_KEY_SIZE || (size_t)bytesRead >= dataCapacity)
     {
         SecureWipe(buffer, sizeof(buffer));
         return -1;
@@ -100,6 +101,12 @@ extern "C" int ReadKernelKey(int keyId, char *data)
     SecureWipe(buffer, sizeof(buffer));
 
     return bytesRead;
+}
+
+extern "C" int ReadKernelKey(int keyId, char *data)
+{
+    // the capacity ReadKernelKey has always assumed: the largest key plus its terminator
+    return ReadKernelKeyEx(keyId, data, MAX_KERNEL_KEY_SIZE + 1);
 }
 
 extern "C" bool RemoveKernelKey(int keyId)
