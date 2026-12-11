@@ -3,9 +3,8 @@
 #include "TestData.hh"
 #include "cryptography/Constants.hh"
 
-#include <openssl/bio.h>
-#include <openssl/evp.h>
-#include <openssl/pem.h>
+#include "TestKeys.hh"
+
 #include <thread>
 
 // only for the KEY_SPEC_THREAD_KEYRING constant; see KernelKeys.cc for the extern "C"
@@ -143,39 +142,6 @@ TEST_CASE(MasterPassphraseNullArgumentsAreRejected)
     CHECK(!SetMasterPassphraseName(nullptr));
     CHECK(CreateMasterPassphrase(nullptr) < 0);
     CHECK(CreatePersistentMasterPassphrase(nullptr) < 0);
-}
-
-// PEM encodes a freshly generated key: the private one encrypted with passphrase, plus its public one
-static bool GenerateEncryptedKeyPair(const std::string &passphrase, std::string &privatePem, std::string &publicPem)
-{
-    EVP_PKEY *pkey = EVP_RSA_gen(2048);
-    if (!pkey)
-    {
-        return false;
-    }
-
-    auto toString = [](BIO *bio) {
-        char *data = nullptr;
-        long len = BIO_get_mem_data(bio, &data);
-        return std::string(data, len);
-    };
-
-    BIO *privateBio = BIO_new(BIO_s_mem());
-    BIO *publicBio = BIO_new(BIO_s_mem());
-    bool ok = privateBio && publicBio &&
-              PEM_write_bio_PrivateKey(privateBio, pkey, EVP_aes_256_cbc(),
-                                       (const unsigned char *)passphrase.data(), (int)passphrase.size(), nullptr, nullptr) == 1 &&
-              PEM_write_bio_PUBKEY(publicBio, pkey) == 1;
-    if (ok)
-    {
-        privatePem = toString(privateBio);
-        publicPem = toString(publicBio);
-    }
-
-    BIO_free(privateBio);
-    BIO_free(publicBio);
-    EVP_PKEY_free(pkey);
-    return ok;
 }
 
 TEST_CASE(MaxLengthMasterPassphraseDecryptsPrivateKey)

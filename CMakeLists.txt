@@ -2,10 +2,20 @@ cmake_minimum_required(VERSION 3.22.0)
 project(libaenigma VERSION 7.0.0)
 
 option(AENIGMA_ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(AENIGMA_ENABLE_TSAN "Build with ThreadSanitizer (cannot be combined with AENIGMA_ENABLE_SANITIZERS)" OFF)
+
+if(AENIGMA_ENABLE_SANITIZERS AND AENIGMA_ENABLE_TSAN)
+    message(FATAL_ERROR "AENIGMA_ENABLE_SANITIZERS and AENIGMA_ENABLE_TSAN cannot be combined: use separate build directories")
+endif()
 
 if(AENIGMA_ENABLE_SANITIZERS)
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
+endif()
+
+if(AENIGMA_ENABLE_TSAN)
+    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=thread)
 endif()
 
 # compiler warnings for every target built here (GCC and Clang, including the Android NDK)
@@ -80,6 +90,7 @@ else ()
     ./tests/SignatureTests.cc
     ./tests/OnionTests.cc
     ./tests/MasterPassphraseTests.cc
+    ./tests/ConcurrencyTests.cc
     )
     set_target_properties(aenigma_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     target_compile_options(aenigma_test PRIVATE ${AENIGMA_WARNING_FLAGS})
