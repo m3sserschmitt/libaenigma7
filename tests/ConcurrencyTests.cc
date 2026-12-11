@@ -108,7 +108,7 @@ namespace
             int onionLen = 0;
             OnionPtr onion(SealOnion(plaintext.data(), (unsigned int)plaintext.size(), onionKeys, onionAddresses, 1, onionLen));
             int unsealedLen = 0;
-            const unsigned char *unsealed = onion ? UnsealOnion(asymmetricDec.get(), onion.get(), unsealedLen) : nullptr;
+            const unsigned char *unsealed = onion ? UnsealOnionEx(asymmetricDec.get(), onion.get(), onionLen, unsealedLen) : nullptr;
             if (not unsealed or unsealedLen != (int)(ADDRESS_SIZE + plaintext.size()) or
                 memcmp(unsealed + ADDRESS_SIZE, plaintext.data(), plaintext.size()) != 0)
             {

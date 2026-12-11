@@ -319,6 +319,26 @@ extern "C" const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned c
     return Run(ctx, ciphertext, cipherLen, plaintextLen);
 }
 
+extern "C" const unsigned char *UnsealOnionEx(CryptoContext *ctx, const unsigned char *onion, unsigned int onionLen, int &plaintextLen)
+{
+    plaintextLen = -1;
+    if (not onion or not ctx or onionLen < ONION_LENGTH_BYTES)
+    {
+        return nullptr;
+    }
+
+    // the header is untrusted input: the envelope it announces must fill the onion exactly. Shorter
+    // (truncated or forged header) would be read past the buffer; longer means a framing error
+    // (e.g. onions concatenated) or bytes not covered by authentication.
+    unsigned int cipherLen = DecodeOnionSize(onion);
+    if (cipherLen != onionLen - ONION_LENGTH_BYTES)
+    {
+        return nullptr;
+    }
+
+    return Run(ctx, onion + ONION_LENGTH_BYTES, cipherLen, plaintextLen);
+}
+
 extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsigned int plaintextLen, const char **keys, const char **addresses, unsigned int count, int &outLen)
 {
     // a null payload is only valid as an empty payload; an onion needs at least one layer

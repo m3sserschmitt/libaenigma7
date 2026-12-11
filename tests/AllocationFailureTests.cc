@@ -177,7 +177,7 @@ TEST_CASE(AllocationFailureInOnionOperations)
 
     ForEachAllocationFailure([&] {
         int len = 0;
-        const unsigned char *opened = UnsealOnion(ctx.get(), onion, len);
+        const unsigned char *opened = UnsealOnionEx(ctx.get(), onion, onionLen, len);
         Outcome outcome = RunOutcome(opened, len, nullptr, ADDRESS_SIZE + plaintextLen);
         if (outcome == Outcome::Succeeded and memcmp(opened + ADDRESS_SIZE, plaintext, plaintextLen) != 0)
         {

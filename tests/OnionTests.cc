@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstring>
+#include <memory>
 
 // Onion layer layout: size (2 bytes, big endian) | envelope( address (32) | inner payload )
 // SealOnion seals keys[0] first, so keys[count - 1] is the outermost layer.
@@ -38,7 +40,7 @@ TEST_CASE(OnionSealSingleLayerRoundTrip)
     REQUIRE(ctx);
 
     int len = 0;
-    const unsigned char *opened = UnsealOnion(ctx.get(), sealed.get(), len);
+    const unsigned char *opened = UnsealOnionEx(ctx.get(), sealed.get(), onionLength, len);
     REQUIRE(opened);
     REQUIRE(len == ADDRESS_SIZE + plaintextLen);
     CHECK(ToBytes(opened, ADDRESS_SIZE) == AddressBytes());
@@ -61,7 +63,7 @@ TEST_CASE(OnionSealTwoLayersRoundTrip)
     ContextPtr outer(CreateAsymmetricDecryptionContext(privateKey2, privateKeyPassphrase));
     REQUIRE(outer);
     int len = 0;
-    const unsigned char *layer = UnsealOnion(outer.get(), sealed.get(), len);
+    const unsigned char *layer = UnsealOnionEx(outer.get(), sealed.get(), onionLength, len);
     REQUIRE(layer);
     REQUIRE(len == ADDRESS_SIZE + innerSize);
     CHECK(ToBytes(layer, ADDRESS_SIZE) == AddressBytes());
@@ -69,7 +71,8 @@ TEST_CASE(OnionSealTwoLayersRoundTrip)
     // inner layer: publicKey
     ContextPtr inner(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
     REQUIRE(inner);
-    const unsigned char *core = UnsealOnion(inner.get(), layer + ADDRESS_SIZE, len);
+    int innerLength = len - ADDRESS_SIZE;
+    const unsigned char *core = UnsealOnionEx(inner.get(), layer + ADDRESS_SIZE, innerLength, len);
     REQUIRE(core);
     REQUIRE(len == ADDRESS_SIZE + plaintextLen);
     CHECK(ToBytes(core + ADDRESS_SIZE, plaintextLen) == ToBytes(plaintext, plaintextLen));
@@ -87,7 +90,7 @@ TEST_CASE(OnionLayersMustBePeeledInOrder)
     ContextPtr inner(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
     REQUIRE(inner);
     int len = 0;
-    CHECK(!UnsealOnion(inner.get(), sealed.get(), len));
+    CHECK(!UnsealOnionEx(inner.get(), sealed.get(), onionLength, len));
     CHECK(len == -1);
 }
 
@@ -97,7 +100,7 @@ TEST_CASE(OnionUnsealKnownVector)
     REQUIRE(ctx);
 
     int len = 0;
-    const unsigned char *opened = UnsealOnion(ctx.get(), onion, len);
+    const unsigned char *opened = UnsealOnionEx(ctx.get(), onion, onionLen, len);
     REQUIRE(opened);
     REQUIRE(len == ADDRESS_SIZE + plaintextLen);
     CHECK(ToBytes(opened + ADDRESS_SIZE, plaintextLen) == ToBytes(plaintext, plaintextLen));
@@ -144,7 +147,7 @@ TEST_CASE(OnionUnsealWithInvalidKeyFails)
     ContextPtr ctx(CreateAsymmetricDecryptionContext(invalidPrivateKey, privateKeyPassphrase));
 
     int len = 0;
-    CHECK(!UnsealOnion(ctx.get(), onion, len));
+    CHECK(!UnsealOnionEx(ctx.get(), onion, onionLen, len));
     CHECK(len == -1);
 }
 
@@ -154,7 +157,7 @@ TEST_CASE(OnionUnsealWithOtherKeyFails)
     REQUIRE(ctx);
 
     int len = 0;
-    CHECK(!UnsealOnion(ctx.get(), onion, len));
+    CHECK(!UnsealOnionEx(ctx.get(), onion, onionLen, len));
     CHECK(len == -1);
 }
 
@@ -168,7 +171,7 @@ TEST_CASE(OnionUnsealDetectsTampering)
         Bytes tampered = ToBytes(onion, onionLen);
         tampered[position] ^= 0x01;
         int len = 0;
-        CHECK(!UnsealOnion(ctx.get(), tampered.data(), len));
+        CHECK(!UnsealOnionEx(ctx.get(), tampered.data(), (unsigned int)tampered.size(), len));
         CHECK(len == -1);
     }
 }
@@ -179,11 +182,11 @@ TEST_CASE(OnionUnsealNullArgumentsFail)
     REQUIRE(ctx);
 
     int len = 0;
-    CHECK(!UnsealOnion(ctx.get(), nullptr, len));
+    CHECK(!UnsealOnionEx(ctx.get(), nullptr, onionLen, len));
     CHECK(len == -1);
 
     len = 0;
-    CHECK(!UnsealOnion(nullptr, onion, len));
+    CHECK(!UnsealOnionEx(nullptr, onion, onionLen, len));
     CHECK(len == -1);
 }
 
@@ -269,7 +272,7 @@ TEST_CASE(OnionSealEmptyPayloadRoundTrip)
         CHECK(onionLength == LayerSize(0));
 
         int len = 0;
-        const unsigned char *opened = UnsealOnion(ctx.get(), sealed.get(), len);
+        const unsigned char *opened = UnsealOnionEx(ctx.get(), sealed.get(), onionLength, len);
         REQUIRE(opened);
         CHECK(len == ADDRESS_SIZE);
         CHECK(ToBytes(opened, ADDRESS_SIZE) == AddressBytes());
@@ -294,7 +297,7 @@ TEST_CASE(OnionSealLargestPayloadThatFitsRoundTrips)
     ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
     REQUIRE(ctx);
     int len = 0;
-    const unsigned char *opened = UnsealOnion(ctx.get(), sealed.get(), len);
+    const unsigned char *opened = UnsealOnionEx(ctx.get(), sealed.get(), onionLength, len);
     REQUIRE(opened);
     REQUIRE(len == ADDRESS_SIZE + MaxSingleLayerPayload);
     CHECK(ToBytes(opened + ADDRESS_SIZE, MaxSingleLayerPayload) == payload);
@@ -399,7 +402,110 @@ TEST_CASE(OnionSealAcceptsUppercaseHexAddress)
     ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
     REQUIRE(ctx);
     int len = 0;
-    const unsigned char *opened = UnsealOnion(ctx.get(), sealed.get(), len);
+    const unsigned char *opened = UnsealOnionEx(ctx.get(), sealed.get(), onionLength, len);
     REQUIRE(opened);
     CHECK(ToBytes(opened, ADDRESS_SIZE) == AddressBytes());
+}
+
+// A buffer of exactly len bytes copied from data, on the heap: under AddressSanitizer, reading even
+// one byte past it is reported.
+static std::unique_ptr<unsigned char[]> ExactCopy(const unsigned char *data, size_t len)
+{
+    std::unique_ptr<unsigned char[]> copy(new unsigned char[len ? len : 1]);
+    if (len)
+    {
+        memcpy(copy.get(), data, len);
+    }
+    return copy;
+}
+
+TEST_CASE(UnsealOnionExRejectsTruncatedOnion)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    // every cut is shorter than the header announces: rejected without reading past the buffer
+    for (unsigned int cut : {0u, 1u, (unsigned int)ONION_LENGTH_BYTES, 100u, (unsigned int)onionLen / 2, (unsigned int)onionLen - 1})
+    {
+        auto truncated = ExactCopy(onion, cut);
+        int len = 12345;
+        CHECK(!UnsealOnionEx(ctx.get(), truncated.get(), cut, len));
+        CHECK(len == -1);
+    }
+
+    // the context still works afterwards
+    int len = 0;
+    CHECK(UnsealOnionEx(ctx.get(), onion, onionLen, len));
+    CHECK(len == ADDRESS_SIZE + (int)plaintextLen);
+}
+
+TEST_CASE(UnsealOnionExRejectsForgedSizeHeader)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    // a header announcing more than the buffer holds, up to the largest value it can encode
+    for (unsigned int announced : {(unsigned int)onionLen - ONION_LENGTH_BYTES + 1, (unsigned int)MAX_ONION_ENVELOPE_SIZE})
+    {
+        auto forged = ExactCopy(onion, onionLen);
+        forged[0] = (unsigned char)(announced >> 8);
+        forged[1] = (unsigned char)(announced & 0xFF);
+        int len = 0;
+        CHECK(!UnsealOnionEx(ctx.get(), forged.get(), onionLen, len));
+        CHECK(len == -1);
+    }
+}
+
+TEST_CASE(UnsealOnionExRejectsBytesAfterTheOnion)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    // a length longer than the onion: one stray byte, padding, or a second onion appended
+    for (size_t extra : {(size_t)1, (size_t)100, (size_t)onionLen})
+    {
+        Bytes longer = ToBytes(onion, onionLen);
+        for (size_t i = 0; i < extra; i++)
+        {
+            longer.push_back(extra == (size_t)onionLen ? onion[i] : 0xAA);
+        }
+        int len = 0;
+        CHECK(!UnsealOnionEx(ctx.get(), longer.data(), (unsigned int)longer.size(), len));
+        CHECK(len == -1);
+    }
+
+    // the same bytes with the onion's own length open fine
+    Bytes padded = ToBytes(onion, onionLen);
+    padded.resize(padded.size() + 100, 0xAA);
+    int len = 0;
+    const unsigned char *opened = UnsealOnionEx(ctx.get(), padded.data(), onionLen, len);
+    REQUIRE(opened);
+    REQUIRE(len == ADDRESS_SIZE + (int)plaintextLen);
+    CHECK(ToBytes(opened + ADDRESS_SIZE, plaintextLen) == ToBytes(plaintext, plaintextLen));
+}
+
+// UnsealOnion, without the buffer length, stays available alongside UnsealOnionEx for existing clients
+TEST_CASE(UnsealOnionWithoutLengthStillWorks)
+{
+    ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(ctx);
+
+    int len = 0;
+    const unsigned char *opened = UnsealOnion(ctx.get(), onion, len);
+    REQUIRE(opened);
+    REQUIRE(len == ADDRESS_SIZE + (int)plaintextLen);
+    CHECK(ToBytes(opened + ADDRESS_SIZE, plaintextLen) == ToBytes(plaintext, plaintextLen));
+
+    Bytes tampered = ToBytes(onion, onionLen);
+    tampered[onionLen - 1] ^= 0x01;
+    CHECK(!UnsealOnion(ctx.get(), tampered.data(), len));
+    CHECK(len == -1);
+
+    len = 0;
+    CHECK(!UnsealOnion(ctx.get(), nullptr, len));
+    CHECK(len == -1);
+
+    len = 0;
+    CHECK(!UnsealOnion(nullptr, onion, len));
+    CHECK(len == -1);
 }

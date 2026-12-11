@@ -7,9 +7,9 @@
 // Conventions for the whole API:
 //   - Failure is reported with nullptr, -1 (outLen / plaintextLen / sizes) or false; no function
 //     throws or lets an exception escape.
-//   - Buffers returned by Run, RunEx and UnsealOnion belong to the context: do not free them. They
+//   - Buffers returned by Run, RunEx and UnsealOnionEx belong to the context: do not free them. They
 //     stay valid until the next call that runs the same context (Run, RunEx, RunVerification,
-//     UnsealOnion, whether it succeeds or fails) or until FreeContext; then they are wiped and
+//     UnsealOnionEx, whether it succeeds or fails) or until FreeContext; then they are wiped and
 //     freed. Copy what must outlive that.
 //   - The buffer returned by SealOnion belongs to the caller, who releases it with delete[].
 //   - A context may be used by one thread at a time; different threads may use different contexts.
@@ -88,8 +88,16 @@ extern "C"
     // followed by the next inner layer (or, for the innermost layer, the plaintext), owned by the
     // context (see above); plaintextLen receives its length. On failure returns nullptr and sets
     // plaintextLen to -1.
-    // The onion buffer must hold at least DecodeOnionSize(onion) + 2 bytes: the size is read from the
-    // onion itself and not checked against the buffer.
+    // onionLen is the length of the onion: it must be exactly DecodeOnionSize(onion) + 2, as returned
+    // by SealOnion (outLen) or, for an inner layer, plaintextLen - 32. Any other length is rejected
+    // without reading past the buffer: shorter means truncated or a forged header, longer means
+    // extra bytes after the onion (pass the onion's own length, not the size of a larger buffer).
+    const unsigned char *UnsealOnionEx(CryptoContext *ctx, const unsigned char *onion, unsigned int onionLen, int &plaintextLen);
+
+    // As UnsealOnionEx, but without the buffer size: it trusts the onion's 2-byte header, so a
+    // truncated or forged onion is read past the end of its buffer. The caller must ensure the
+    // buffer holds DecodeOnionSize(onion) + 2 bytes; for onions received from others, prefer
+    // UnsealOnionEx.
     const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned char *onion, int &plaintextLen);
 
     // Verifies in = data | signature (as produced by a signature context) with a verification

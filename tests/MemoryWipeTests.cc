@@ -186,8 +186,9 @@ TEST_CASE(OnionRoundTripWipesPayload)
         CryptoContext *outer = CreateAsymmetricDecryptionContext(privateKey2, privateKeyPassphrase);
         CryptoContext *inner = CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase);
         int len = 0;
-        const unsigned char *layer = sealed ? UnsealOnion(outer, sealed, len) : nullptr;
-        const unsigned char *core = layer ? UnsealOnion(inner, layer + ADDRESS_SIZE, len) : nullptr;
+        const unsigned char *layer = sealed ? UnsealOnionEx(outer, sealed, onionLength, len) : nullptr;
+        int innerLength = len - ADDRESS_SIZE;
+        const unsigned char *core = layer ? UnsealOnionEx(inner, layer + ADDRESS_SIZE, innerLength, len) : nullptr;
         roundTrip = core and len == (int)(ADDRESS_SIZE + SecretLen) and
                     memcmp(core + ADDRESS_SIZE, Secret(), SecretLen) == 0;
 
