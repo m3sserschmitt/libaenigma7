@@ -25,7 +25,7 @@ static void CreateMasterPassphraseOrSkip(const char *passphrase)
     REQUIRE(SetMasterPassphraseName(TestPassphraseName));
     if (CreateMasterPassphrase(passphrase) < 0)
     {
-        SKIP("kernel thread keyring not available");
+        SKIP_WITHOUT_KEYRING("kernel thread keyring not available");
     }
 }
 
@@ -124,7 +124,7 @@ TEST_CASE(PersistentMasterPassphrase)
     REQUIRE(SetMasterPassphraseName(TestPassphraseName));
     if (CreatePersistentMasterPassphrase(privateKeyPassphrase) < 0)
     {
-        SKIP("persistent kernel keyring not available");
+        SKIP_WITHOUT_KEYRING("persistent kernel keyring not available");
     }
 
     CHECK(SearchPersistentMasterPassphrase() > 0);

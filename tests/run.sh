@@ -1,5 +1,6 @@
 #!/bin/bash
 # Build and run the test suite. Pass --sanitize to build with ASan/UBSan.
+# Set AENIGMA_TEST_REQUIRE_KEYRING=1 to fail, instead of skip, tests that need a kernel keyring.
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

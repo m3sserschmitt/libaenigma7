@@ -6,11 +6,16 @@
 // TEST_CASE(Name) { ... } registers a test. Inside a test:
 //   CHECK(cond)    record a failure and keep going;
 //   REQUIRE(cond)  record a failure and leave the test (use when later steps depend on cond);
-//   SKIP("reason") mark the test as skipped (e.g. environment lacks kernel keyrings).
+//   SKIP("reason") mark the test as skipped (e.g. environment lacks kernel keyrings);
+//   SKIP_WITHOUT_KEYRING("reason") skip because a kernel keyring is missing, or fail instead when
+//                  the environment variable AENIGMA_TEST_REQUIRE_KEYRING is set (to anything but
+//                  "" or "0"), so a CI job that provides keyrings cannot pass with those tests skipped.
 //
 // TestMain.cc runs every test in its own forked process, so a crash or a sanitizer
 // report fails only that test, and LeakSanitizer checks each test in isolation.
 
+#include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -29,6 +34,17 @@ namespace aenigma_test
     {
         std::string reason;
     };
+
+    // leaves the test as failed; the failure has already been reported
+    struct AbortTest
+    {
+    };
+
+    inline bool KeyringRequired()
+    {
+        const char *value = std::getenv("AENIGMA_TEST_REQUIRE_KEYRING");
+        return value and *value and std::strcmp(value, "0") != 0;
+    }
 
     inline std::vector<TestCase> &Registry()
     {
@@ -79,5 +95,17 @@ namespace aenigma_test
     } while (0)
 
 #define SKIP(reason) throw aenigma_test::SkipTest{reason}
+
+#define SKIP_WITHOUT_KEYRING(reason)                                              \
+    do                                                                            \
+    {                                                                             \
+        if (aenigma_test::KeyringRequired())                                      \
+        {                                                                         \
+            aenigma_test::ReportFailure(__FILE__, __LINE__,                       \
+                                        reason " (AENIGMA_TEST_REQUIRE_KEYRING is set)"); \
+            throw aenigma_test::AbortTest{};                                      \
+        }                                                                         \
+        SKIP(reason);                                                             \
+    } while (0)
 
 #endif

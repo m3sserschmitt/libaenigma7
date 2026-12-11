@@ -200,7 +200,7 @@ TEST_CASE(AllocationFailureReadingMasterPassphrase)
     REQUIRE(SetMasterPassphraseName("AenigmaTestMasterPassphrase"));
     if (CreateMasterPassphrase(privateKeyPassphrase) < 0)
     {
-        SKIP("kernel thread keyring not available");
+        SKIP_WITHOUT_KEYRING("kernel thread keyring not available");
     }
 
     // the passphrase is read from the kernel keyring inside an OpenSSL callback

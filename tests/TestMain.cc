@@ -31,6 +31,10 @@ static void RunInChild(const TestCase &test)
         std::cerr << "    skipped: " << skip.reason << "\n";
         exitCode = SkipExitCode;
     }
+    catch (const aenigma_test::AbortTest &)
+    {
+        exitCode = EXIT_FAILURE;
+    }
     catch (const std::exception &e)
     {
         std::cerr << "    unexpected exception: " << e.what() << "\n";
