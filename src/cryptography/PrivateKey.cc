@@ -72,9 +72,14 @@ int PrivateKey::readMasterPassphraseCallback(char *buf, int size, int, void *)
     return passphraseLen;
 }
 
+bool PrivateKey::isValidMasterPassphraseName(const char *name, size_t len)
+{
+    return name != nullptr && len > 0 && len <= MASTER_PASSPHRASE_MAX_NAME_SIZE;
+}
+
 bool PrivateKey::setMasterPassphraseName(const char *name, size_t len)
 {
-    if (name == nullptr || len == 0 || len > MASTER_PASSPHRASE_MAX_NAME_SIZE)
+    if (not isValidMasterPassphraseName(name, len))
     {
         return false;
     }
@@ -107,6 +112,67 @@ int PrivateKey::createPersistentMasterPassphrase(const char *passphrase, size_t 
 {
     MasterPassphraseNameLock lock;
     return keepHandleOnSuccess(CreatePersistentKernelKey(passphrase, len, masterPassphraseName, KEY_SPEC_THREAD_KEYRING));
+}
+
+// The named variants take the name from the caller: no shared state is read, so no lock is needed.
+int PrivateKey::searchNamedPersistentMasterPassphrase(const char *name, size_t nameLen)
+{
+    if (not isValidMasterPassphraseName(name, nameLen))
+    {
+        return -1;
+    }
+    return keepHandleOnSuccess(SearchPersistentKernelKey(name, KEY_SPEC_THREAD_KEYRING));
+}
+
+int PrivateKey::searchNamedMasterPassphrase(const char *name, size_t nameLen)
+{
+    if (not isValidMasterPassphraseName(name, nameLen))
+    {
+        return -1;
+    }
+    return keepHandleOnSuccess(SearchKernelKey(name, KEY_SPEC_THREAD_KEYRING));
+}
+
+int PrivateKey::createNamedMasterPassphrase(const char *name, size_t nameLen, const char *passphrase, size_t len)
+{
+    if (not isValidMasterPassphraseName(name, nameLen))
+    {
+        return -1;
+    }
+    return keepHandleOnSuccess(CreateKernelKey(passphrase, len, name, KEY_SPEC_THREAD_KEYRING));
+}
+
+int PrivateKey::createNamedPersistentMasterPassphrase(const char *name, size_t nameLen, const char *passphrase, size_t len)
+{
+    if (not isValidMasterPassphraseName(name, nameLen))
+    {
+        return -1;
+    }
+    return keepHandleOnSuccess(CreatePersistentKernelKey(passphrase, len, name, KEY_SPEC_THREAD_KEYRING));
+}
+
+bool PrivateKey::removeKey(int handle)
+{
+    if (handle < 0)
+    {
+        return false;
+    }
+    if (handle == masterPassphraseHandle)
+    {
+        masterPassphraseHandle = -1;
+    }
+    return RemoveKernelKey(handle);
+}
+
+// Remove what the matching search would find, without making it this thread's master passphrase.
+bool PrivateKey::removeNamedMasterPassphrase(const char *name, size_t nameLen)
+{
+    return isValidMasterPassphraseName(name, nameLen) && removeKey(SearchKernelKey(name, KEY_SPEC_THREAD_KEYRING));
+}
+
+bool PrivateKey::removeNamedPersistentMasterPassphrase(const char *name, size_t nameLen)
+{
+    return isValidMasterPassphraseName(name, nameLen) && removeKey(SearchPersistentKernelKey(name, KEY_SPEC_THREAD_KEYRING));
 }
 
 bool PrivateKey::removeMasterPassphrase()

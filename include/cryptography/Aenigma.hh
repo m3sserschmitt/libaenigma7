@@ -33,6 +33,27 @@ extern "C"
     int CreatePersistentMasterPassphrase(const char *passphrase);
 
     bool RemoveMasterPassphrase();
+
+    // As the functions above, but with the name given in each call instead of the shared one set by
+    // SetMasterPassphraseName, which they neither read nor change. They set the calling thread's
+    // master passphrase in the same way, and RemoveMasterPassphrase removes it. Useful when threads
+    // keep different persistent passphrases: the persistent keyring is shared by all the user's
+    // threads and processes, so each needs its own name, and with a per-call name threads cannot
+    // race on the shared one. Names follow the same rules (1 to 1024 bytes); -1 (or false) on failure.
+    // RemoveNamed... removes the key the matching SearchNamed... would find, without making it the
+    // thread's master passphrase first; if it was the thread's master passphrase, the thread no
+    // longer has one. false if no such key exists.
+    int CreateNamedMasterPassphrase(const char *name, const char *passphrase);
+
+    int CreateNamedPersistentMasterPassphrase(const char *name, const char *passphrase);
+
+    int SearchNamedMasterPassphrase(const char *name);
+
+    int SearchNamedPersistentMasterPassphrase(const char *name);
+
+    bool RemoveNamedMasterPassphrase(const char *name);
+
+    bool RemoveNamedPersistentMasterPassphrase(const char *name);
 #endif
     // Context creation: nullptr on failure (invalid key, wrong passphrase, unreadable file, out of
     // memory). Release every context with FreeContext.

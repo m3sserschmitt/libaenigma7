@@ -5,7 +5,9 @@
 
 #include "TestKeys.hh"
 
+#include <atomic>
 #include <thread>
+#include <vector>
 
 // only for the KEY_SPEC_THREAD_KEYRING constant; see KernelKeys.cc for the extern "C"
 extern "C"
@@ -291,4 +293,177 @@ TEST_CASE(EachThreadUsesItsOwnMasterPassphrase)
     CHECK(DecryptsWithMasterPassphrase());
 
     RemoveMasterPassphrase();
+}
+
+TEST_CASE(NamedFunctionsLeaveSharedNameUnchanged)
+{
+    REQUIRE(SetMasterPassphraseName(TestPassphraseName));
+    const char *ownName = "AenigmaTestNamedPassphrase";
+
+    int handle = CreateNamedMasterPassphrase(ownName, privateKeyPassphrase);
+    if (handle < 0)
+    {
+        SKIP_WITHOUT_KEYRING("kernel thread keyring not available");
+    }
+
+    // the named key is this thread's master passphrase now, and can be found by its name...
+    CHECK(DecryptsWithMasterPassphrase());
+    CHECK(SearchNamedMasterPassphrase(ownName) == handle);
+    // ...while the shared name still names nothing
+    CHECK(SearchMasterPassphrase() < 0);
+
+    // a key under the shared name is unaffected by the named one
+    int shared = CreateMasterPassphrase("wrong master passphrase");
+    CHECK(shared > 0);
+    CHECK(shared != handle);
+    CHECK(!DecryptsWithMasterPassphrase());
+    CHECK(SearchNamedMasterPassphrase(ownName) == handle);
+    CHECK(DecryptsWithMasterPassphrase());
+
+    CHECK(RemoveMasterPassphrase());
+    CHECK(SearchNamedMasterPassphrase(ownName) < 0);
+    CHECK(SearchMasterPassphrase() == shared);
+    CHECK(RemoveMasterPassphrase());
+}
+
+TEST_CASE(NamedFunctionsRejectInvalidArguments)
+{
+    CreateMasterPassphraseOrSkip(privateKeyPassphrase);
+
+    std::string tooLongName(MASTER_PASSPHRASE_MAX_NAME_SIZE + 1, 'n');
+    std::string tooLongPassphrase(GetKernelKeyMaxSize() + 1, 'p');
+    for (const char *name : {(const char *)nullptr, "", tooLongName.c_str()})
+    {
+        CHECK(CreateNamedMasterPassphrase(name, privateKeyPassphrase) < 0);
+        CHECK(CreateNamedPersistentMasterPassphrase(name, privateKeyPassphrase) < 0);
+        CHECK(SearchNamedMasterPassphrase(name) < 0);
+        CHECK(SearchNamedPersistentMasterPassphrase(name) < 0);
+    }
+    for (const char *passphrase : {(const char *)nullptr, "", tooLongPassphrase.c_str()})
+    {
+        CHECK(CreateNamedMasterPassphrase("AenigmaTestNamedPassphrase", passphrase) < 0);
+        CHECK(CreateNamedPersistentMasterPassphrase("AenigmaTestNamedPassphrase", passphrase) < 0);
+    }
+    CHECK(SearchNamedMasterPassphrase("AenigmaTestNoSuchPassphrase") < 0);
+
+    // none of the failures replaced this thread's master passphrase
+    CHECK(DecryptsWithMasterPassphrase());
+    RemoveMasterPassphrase();
+}
+
+TEST_CASE(ThreadsKeepDifferentPersistentPassphrasesByName)
+{
+    // two threads at once, each with its own persistent passphrase under its own name: with the
+    // shared name they would race, and the second create would overwrite the first key
+    const int Threads = 2;
+    std::string names[Threads], passphrases[Threads], privatePems[Threads], publicPems[Threads];
+    for (int i = 0; i < Threads; i++)
+    {
+        names[i] = "AenigmaTestNamedPersistent" + std::to_string(i);
+        passphrases[i] = "persistent passphrase " + std::to_string(i);
+        REQUIRE(ReencryptPrivateKey(privateKey, privateKeyPassphrase, passphrases[i], privatePems[i], publicPems[i]));
+    }
+
+    std::atomic<bool> start(false);
+    int handles[Threads] = {-1, -1};
+    bool decrypted[Threads] = {false, false};
+    bool foundOther[Threads] = {false, false};
+    std::vector<std::thread> threads;
+    for (int i = 0; i < Threads; i++)
+    {
+        threads.emplace_back([&, i] {
+            while (not start.load())
+            {
+                std::this_thread::yield();
+            }
+            handles[i] = CreateNamedPersistentMasterPassphrase(names[i].c_str(), passphrases[i].c_str());
+            ContextPtr ctx(CreateAsymmetricDecryptionContext(privatePems[i].c_str()));
+            decrypted[i] = ctx != nullptr;
+        });
+    }
+    start = true;
+    for (std::thread &thread : threads)
+    {
+        thread.join();
+    }
+
+    if (handles[0] < 0 and handles[1] < 0)
+    {
+        SKIP_WITHOUT_KEYRING("persistent kernel keyring not available");
+    }
+
+    // the persistent keyring is shared: each thread's key is visible to the other by name
+    bool removed[Threads] = {false, false};
+    std::thread([&] {
+        for (int i = 0; i < Threads; i++)
+        {
+            foundOther[i] = SearchNamedPersistentMasterPassphrase(names[i].c_str()) == handles[i];
+        }
+        // persistent keys outlive the process: remove both
+        for (int i = 0; i < Threads; i++)
+        {
+            removed[i] = RemoveNamedPersistentMasterPassphrase(names[i].c_str());
+        }
+    }).join();
+
+    for (int i = 0; i < Threads; i++)
+    {
+        CHECK(handles[i] > 0);
+        CHECK(decrypted[i]);
+        CHECK(foundOther[i]);
+        CHECK(removed[i]);
+    }
+    CHECK(handles[0] != handles[1]);
+}
+
+TEST_CASE(RemoveNamedRemovesOnlyThatKey)
+{
+    const char *first = "AenigmaTestNamedPassphrase1";
+    const char *second = "AenigmaTestNamedPassphrase2";
+
+    int firstHandle = CreateNamedMasterPassphrase(first, "wrong master passphrase");
+    if (firstHandle < 0)
+    {
+        SKIP_WITHOUT_KEYRING("kernel thread keyring not available");
+    }
+    int secondHandle = CreateNamedMasterPassphrase(second, privateKeyPassphrase);
+    REQUIRE(secondHandle > 0);
+
+    // removing another key leaves this thread's master passphrase (the second) in place
+    CHECK(RemoveNamedMasterPassphrase(first));
+    CHECK(SearchNamedMasterPassphrase(first) < 0);
+    CHECK(DecryptsWithMasterPassphrase());
+    CHECK(SearchNamedMasterPassphrase(second) == secondHandle);
+
+    // removing the thread's own master passphrase leaves it without one
+    CHECK(RemoveNamedMasterPassphrase(second));
+    CHECK(SearchNamedMasterPassphrase(second) < 0);
+    CHECK(!DecryptsWithMasterPassphrase());
+    CHECK(!RemoveMasterPassphrase());
+
+    // nothing left to remove, and invalid names
+    CHECK(!RemoveNamedMasterPassphrase(first));
+    std::string tooLong(MASTER_PASSPHRASE_MAX_NAME_SIZE + 1, 'n');
+    for (const char *name : {(const char *)nullptr, "", tooLong.c_str()})
+    {
+        CHECK(!RemoveNamedMasterPassphrase(name));
+        CHECK(!RemoveNamedPersistentMasterPassphrase(name));
+    }
+}
+
+TEST_CASE(RemoveNamedDoesNotChangeTheThreadsPassphraseFirst)
+{
+    // a search would make the found key this thread's master passphrase; a named remove must not
+    CreateMasterPassphraseOrSkip(privateKeyPassphrase);
+    const char *other = "AenigmaTestNamedPassphrase";
+    int current = SearchMasterPassphrase();
+    REQUIRE(current > 0);
+
+    // creating the other key makes it current; searching the shared name makes ours current again
+    CHECK(CreateNamedMasterPassphrase(other, "wrong master passphrase") > 0);
+    REQUIRE(SearchMasterPassphrase() == current);
+
+    CHECK(RemoveNamedMasterPassphrase(other));
+    CHECK(DecryptsWithMasterPassphrase());
+    CHECK(RemoveMasterPassphrase());
 }

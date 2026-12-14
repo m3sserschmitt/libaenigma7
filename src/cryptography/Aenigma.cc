@@ -164,6 +164,58 @@ extern "C" bool RemoveMasterPassphrase()
 {
     return PrivateKey::removeMasterPassphrase();
 }
+
+extern "C" int SearchNamedMasterPassphrase(const char *name)
+{
+    if (not name)
+    {
+        return -1;
+    }
+
+    return PrivateKey::searchNamedMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
+}
+
+extern "C" int SearchNamedPersistentMasterPassphrase(const char *name)
+{
+    if (not name)
+    {
+        return -1;
+    }
+
+    return PrivateKey::searchNamedPersistentMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
+}
+
+extern "C" bool RemoveNamedMasterPassphrase(const char *name)
+{
+    return name and PrivateKey::removeNamedMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
+}
+
+extern "C" bool RemoveNamedPersistentMasterPassphrase(const char *name)
+{
+    return name and PrivateKey::removeNamedPersistentMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
+}
+
+extern "C" int CreateNamedMasterPassphrase(const char *name, const char *passphrase)
+{
+    if (not name or not passphrase)
+    {
+        return -1;
+    }
+
+    return PrivateKey::createNamedMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1),
+                                                   passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE + 1));
+}
+
+extern "C" int CreateNamedPersistentMasterPassphrase(const char *name, const char *passphrase)
+{
+    if (not name or not passphrase)
+    {
+        return -1;
+    }
+
+    return PrivateKey::createNamedPersistentMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1),
+                                                             passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE + 1));
+}
 #endif
 
 // No extern "C" function in this file may let an exception escape: unwinding through a C caller
