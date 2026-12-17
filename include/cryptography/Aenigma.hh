@@ -54,6 +54,14 @@ extern "C"
     bool RemoveNamedMasterPassphrase(const char *name);
 
     bool RemoveNamedPersistentMasterPassphrase(const char *name);
+
+    // MASTER_PASSPHRASE_MAX_NAME_SIZE: the longest master passphrase name in bytes, 1024. The longest
+    // passphrase is GetKernelKeyMaxSize() bytes.
+    int GetMasterPassphraseMaxNameSize();
+
+    // MASTER_PASSPHRASE_DEFAULT_NAME: the name used until SetMasterPassphraseName changes it. A
+    // static string: do not free it.
+    const char *GetMasterPassphraseDefaultName();
 #endif
     // Context creation: nullptr on failure (invalid key, wrong passphrase, unreadable file, out of
     // memory). Release every context with FreeContext.
@@ -147,6 +155,24 @@ extern "C"
     int GetPKeySize(const char *publicKey);
 
     int GetAddressSize();
+
+    // Sizes and limits of the formats, for callers that cannot include Constants.hh (C, JNI, C#...).
+    // Each returns the value of the matching constant, the same on every platform.
+
+    // SYMMETRIC_KEY_SIZE: bytes of a symmetric (AES-256) key, 32.
+    int GetSymmetricKeySize();
+
+    // IV_SIZE: bytes of the AES-GCM nonce that starts every ciphertext and envelope body, 12.
+    int GetAesGcmIvSize();
+
+    // TAG_SIZE: bytes of the AES-GCM tag that ends every ciphertext and envelope, 16.
+    int GetAesGcmTagSize();
+
+    // ONION_HEADER_SIZE: bytes of the big-endian size header in front of each onion layer, 2.
+    int GetOnionHeaderSize();
+
+    // MAX_ONION_ENVELOPE_SIZE: the largest envelope an onion layer's header can describe, 65535.
+    int GetMaxOnionEnvelopeSize();
 
     // The version of the OpenSSL library (libcrypto) loaded at run time, e.g. "OpenSSL 3.0.2 15 Mar 2022".
     const char *GetOpenSslVersion();

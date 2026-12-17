@@ -4,8 +4,11 @@
 #define SYMMETRIC_KEY_SIZE 32
 #define IV_SIZE 12
 #define TAG_SIZE 16
-#define ONION_LENGTH_BYTES 2
-// largest onion layer envelope the ONION_LENGTH_BYTES-byte size header can encode
+// bytes of the big-endian size header in front of each onion layer
+#define ONION_HEADER_SIZE 2
+// the name used before 7.2; kept for existing callers, to be removed in 8.0
+#define ONION_LENGTH_BYTES ONION_HEADER_SIZE
+// largest onion layer envelope the ONION_HEADER_SIZE-byte size header can encode
 #define MAX_ONION_ENVELOPE_SIZE 65535
 #define ADDRESS_SIZE 32
 #ifndef __ANDROID__

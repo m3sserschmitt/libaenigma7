@@ -49,6 +49,36 @@ TEST_CASE(AddressSize)
     CHECK(strlen(address) == 2 * (size_t)GetAddressSize());
 }
 
+TEST_CASE(ConstantGetters)
+{
+    CHECK(GetSymmetricKeySize() == SYMMETRIC_KEY_SIZE);
+    CHECK(GetAesGcmIvSize() == IV_SIZE);
+    CHECK(GetAesGcmTagSize() == TAG_SIZE);
+    CHECK(GetOnionHeaderSize() == ONION_HEADER_SIZE);
+    // the name used before 7.2 still compiles, with the same value
+    CHECK(ONION_LENGTH_BYTES == ONION_HEADER_SIZE);
+    CHECK(GetMaxOnionEnvelopeSize() == MAX_ONION_ENVELOPE_SIZE);
+    CHECK(GetMasterPassphraseMaxNameSize() == MASTER_PASSPHRASE_MAX_NAME_SIZE);
+    REQUIRE(GetMasterPassphraseDefaultName());
+    CHECK(strcmp(GetMasterPassphraseDefaultName(), MASTER_PASSPHRASE_DEFAULT_NAME) == 0);
+}
+
+// the getters describe the formats the library actually produces
+TEST_CASE(ConstantGettersMatchOutputLayouts)
+{
+    CHECK(GetAesGcmCiphertextSize(0) == (unsigned int)(GetAesGcmIvSize() + GetAesGcmTagSize()));
+    CHECK(GetEnvelopeSize(0, publicKey) == GetPKeySize(publicKey) + GetAesGcmIvSize() + GetAesGcmTagSize());
+
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+    int onionLen = -1;
+    const unsigned char *onion = SealOnion((const unsigned char *)plaintext, plaintextLen, keys, addresses, 1, onionLen);
+    REQUIRE(onion);
+    CHECK(onionLen == (int)DecodeOnionSize(onion) + GetOnionHeaderSize());
+    CHECK(DecodeOnionSize(onion) <= (unsigned int)GetMaxOnionEnvelopeSize());
+    FreeOnion(onion);
+}
+
 TEST_CASE(OpenSslVersion)
 {
     const char *version = GetOpenSslVersion();

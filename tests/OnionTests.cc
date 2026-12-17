@@ -22,7 +22,7 @@ static Bytes AddressBytes()
 
 static int LayerSize(int payloadLen)
 {
-    return GetEnvelopeSize(payloadLen + ADDRESS_SIZE, publicKey) + ONION_LENGTH_BYTES;
+    return GetEnvelopeSize(payloadLen + ADDRESS_SIZE, publicKey) + ONION_HEADER_SIZE;
 }
 
 TEST_CASE(OnionSealSingleLayerRoundTrip)
@@ -34,7 +34,7 @@ TEST_CASE(OnionSealSingleLayerRoundTrip)
     OnionPtr sealed(SealOnion(plaintext, plaintextLen, keys, addresses, 1, onionLength));
     REQUIRE(sealed);
     CHECK(onionLength == LayerSize(plaintextLen));
-    CHECK((int)DecodeOnionSize(sealed.get()) == onionLength - ONION_LENGTH_BYTES);
+    CHECK((int)DecodeOnionSize(sealed.get()) == onionLength - ONION_HEADER_SIZE);
 
     ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
     REQUIRE(ctx);
@@ -166,7 +166,7 @@ TEST_CASE(OnionUnsealDetectsTampering)
     ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
     REQUIRE(ctx);
 
-    for (int position : {ONION_LENGTH_BYTES, ONION_LENGTH_BYTES + 256, onionLen - 1})
+    for (int position : {ONION_HEADER_SIZE, ONION_HEADER_SIZE + 256, onionLen - 1})
     {
         Bytes tampered = ToBytes(onion, onionLen);
         tampered[position] ^= 0x01;
@@ -197,7 +197,7 @@ TEST_CASE(OnionDecodeSize)
     CHECK(DecodeOnionSize(small) == 200);
     CHECK(DecodeOnionSize(known) == 332);
     CHECK(DecodeOnionSize(max) == 65535);
-    CHECK(DecodeOnionSize(onion) == (unsigned int)onionLen - ONION_LENGTH_BYTES);
+    CHECK(DecodeOnionSize(onion) == (unsigned int)onionLen - ONION_HEADER_SIZE);
     CHECK(DecodeOnionSize(nullptr) == 0);
 }
 
@@ -291,7 +291,7 @@ TEST_CASE(OnionSealLargestPayloadThatFitsRoundTrips)
     int onionLength = 0;
     OnionPtr sealed(SealOnion(payload.data(), (unsigned int)payload.size(), keys, addresses, 1, onionLength));
     REQUIRE(sealed);
-    CHECK(onionLength == MAX_ONION_ENVELOPE_SIZE + ONION_LENGTH_BYTES);
+    CHECK(onionLength == MAX_ONION_ENVELOPE_SIZE + ONION_HEADER_SIZE);
     CHECK((int)DecodeOnionSize(sealed.get()) == MAX_ONION_ENVELOPE_SIZE);
 
     ContextPtr ctx(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
@@ -425,7 +425,7 @@ TEST_CASE(UnsealOnionExRejectsTruncatedOnion)
     REQUIRE(ctx);
 
     // every cut is shorter than the header announces: rejected without reading past the buffer
-    for (unsigned int cut : {0u, 1u, (unsigned int)ONION_LENGTH_BYTES, 100u, (unsigned int)onionLen / 2, (unsigned int)onionLen - 1})
+    for (unsigned int cut : {0u, 1u, (unsigned int)ONION_HEADER_SIZE, 100u, (unsigned int)onionLen / 2, (unsigned int)onionLen - 1})
     {
         auto truncated = ExactCopy(onion, cut);
         int len = 12345;
@@ -445,7 +445,7 @@ TEST_CASE(UnsealOnionExRejectsForgedSizeHeader)
     REQUIRE(ctx);
 
     // a header announcing more than the buffer holds, up to the largest value it can encode
-    for (unsigned int announced : {(unsigned int)onionLen - ONION_LENGTH_BYTES + 1, (unsigned int)MAX_ONION_ENVELOPE_SIZE})
+    for (unsigned int announced : {(unsigned int)onionLen - ONION_HEADER_SIZE + 1, (unsigned int)MAX_ONION_ENVELOPE_SIZE})
     {
         auto forged = ExactCopy(onion, onionLen);
         forged[0] = (unsigned char)(announced >> 8);

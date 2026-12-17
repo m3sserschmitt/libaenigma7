@@ -50,10 +50,10 @@ static bool Sha256HexToBytes(const char *sha256Hex, unsigned char *out)
     return true;
 }
 
-// big-endian, ONION_LENGTH_BYTES bytes; callers keep size within MAX_ONION_ENVELOPE_SIZE
+// big-endian, ONION_HEADER_SIZE bytes; callers keep size within MAX_ONION_ENVELOPE_SIZE
 static void EncodeOnionSize(unsigned int size, unsigned char *out)
 {
-    for (int i = ONION_LENGTH_BYTES - 1; i >= 0; i--)
+    for (int i = ONION_HEADER_SIZE - 1; i >= 0; i--)
     {
         out[i] = (unsigned char)(size & 0xFF);
         size >>= 8;
@@ -76,7 +76,7 @@ static int GetOnionSize(unsigned int plaintextLen, const char *key)
         return -1;
     }
 
-    return envelopeSize + ONION_LENGTH_BYTES;
+    return envelopeSize + ONION_HEADER_SIZE;
 }
 
 static bool Seal(const unsigned char *in, unsigned int inLen, const char *key, const char *address, unsigned char *out, int &outLen)
@@ -109,8 +109,8 @@ static bool Seal(const unsigned char *in, unsigned int inLen, const char *key, c
         return false;
     }
 
-    outLen = (int)result->getDataSize() + ONION_LENGTH_BYTES;
-    memcpy(out + ONION_LENGTH_BYTES, result->getData(), result->getDataSize());
+    outLen = (int)result->getDataSize() + ONION_HEADER_SIZE;
+    memcpy(out + ONION_HEADER_SIZE, result->getData(), result->getDataSize());
     EncodeOnionSize(result->getDataSize(), out);
 
     FreeContext(ctx);
@@ -215,6 +215,16 @@ extern "C" int CreateNamedPersistentMasterPassphrase(const char *name, const cha
 
     return PrivateKey::createNamedPersistentMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1),
                                                              passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE + 1));
+}
+
+extern "C" int GetMasterPassphraseMaxNameSize()
+{
+    return MASTER_PASSPHRASE_MAX_NAME_SIZE;
+}
+
+extern "C" const char *GetMasterPassphraseDefaultName()
+{
+    return MASTER_PASSPHRASE_DEFAULT_NAME;
 }
 #endif
 
@@ -350,7 +360,7 @@ extern "C" unsigned int DecodeOnionSize(const unsigned char *onion)
 
     // big-endian, the inverse of EncodeOnionSize; integer shifts, no floating point
     unsigned int size = 0;
-    for (int i = 0; i < ONION_LENGTH_BYTES; i++)
+    for (int i = 0; i < ONION_HEADER_SIZE; i++)
     {
         size = (size << 8) | onion[i];
     }
@@ -366,7 +376,7 @@ extern "C" const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned c
         return nullptr;
     }
 
-    const unsigned char *ciphertext = onion + ONION_LENGTH_BYTES;
+    const unsigned char *ciphertext = onion + ONION_HEADER_SIZE;
     unsigned int cipherLen = DecodeOnionSize(onion);
 
     return Run(ctx, ciphertext, cipherLen, plaintextLen);
@@ -375,7 +385,7 @@ extern "C" const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned c
 extern "C" const unsigned char *UnsealOnionEx(CryptoContext *ctx, const unsigned char *onion, unsigned int onionLen, int &plaintextLen)
 {
     plaintextLen = -1;
-    if (not onion or not ctx or onionLen < ONION_LENGTH_BYTES)
+    if (not onion or not ctx or onionLen < ONION_HEADER_SIZE)
     {
         return nullptr;
     }
@@ -384,12 +394,12 @@ extern "C" const unsigned char *UnsealOnionEx(CryptoContext *ctx, const unsigned
     // (truncated or forged header) would be read past the buffer; longer means a framing error
     // (e.g. onions concatenated) or bytes not covered by authentication.
     unsigned int cipherLen = DecodeOnionSize(onion);
-    if (cipherLen != onionLen - ONION_LENGTH_BYTES)
+    if (cipherLen != onionLen - ONION_HEADER_SIZE)
     {
         return nullptr;
     }
 
-    return Run(ctx, onion + ONION_LENGTH_BYTES, cipherLen, plaintextLen);
+    return Run(ctx, onion + ONION_HEADER_SIZE, cipherLen, plaintextLen);
 }
 
 // Owns a layer buffer while it is being sealed: Seal copies the payload in before encrypting it, so a
@@ -507,6 +517,31 @@ extern "C" int GetSignedDataSize(unsigned int dataSize, const char *publicKey)
 extern "C" int GetAddressSize()
 {
     return ADDRESS_SIZE;
+}
+
+extern "C" int GetSymmetricKeySize()
+{
+    return SYMMETRIC_KEY_SIZE;
+}
+
+extern "C" int GetAesGcmIvSize()
+{
+    return IV_SIZE;
+}
+
+extern "C" int GetAesGcmTagSize()
+{
+    return TAG_SIZE;
+}
+
+extern "C" int GetOnionHeaderSize()
+{
+    return ONION_HEADER_SIZE;
+}
+
+extern "C" int GetMaxOnionEnvelopeSize()
+{
+    return MAX_ONION_ENVELOPE_SIZE;
 }
 
 extern "C" const char *GetOpenSslVersion()
