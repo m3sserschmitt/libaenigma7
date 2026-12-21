@@ -537,3 +537,50 @@ TEST_CASE(SealedOnionCanStillBeReleasedWithDeleteArray)
     REQUIRE(sealed);
     delete[] sealed;
 }
+
+TEST_CASE(UnsealOnionRefusesOtherContexts)
+{
+    // every other kind of context would run on the envelope, and an encryption context succeeds:
+    // its ciphertext must not be returned as the next address and inner layer
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+    int onionLen = 0;
+    OnionPtr onion(SealOnion(plaintext, plaintextLen, keys, addresses, 1, onionLen));
+    REQUIRE(onion);
+
+    ContextPtr others[] = {
+        ContextPtr(CreateSymmetricEncryptionContext(symmetricKey)),
+        ContextPtr(CreateSymmetricDecryptionContext(symmetricKey)),
+        ContextPtr(CreateAsymmetricEncryptionContext(publicKey)),
+        ContextPtr(CreateSignatureContext(privateKey, privateKeyPassphrase)),
+        ContextPtr(CreateVerificationContext(publicKey)),
+    };
+
+    for (ContextPtr &ctx : others)
+    {
+        REQUIRE(ctx);
+        int len = 0;
+        CHECK(!UnsealOnionEx(ctx.get(), onion.get(), onionLen, len));
+        CHECK(len == -1);
+        len = 0;
+        CHECK(!UnsealOnion(ctx.get(), onion.get(), len));
+        CHECK(len == -1);
+    }
+
+    // a refused call does not run the context: its last output stays valid
+    CryptoContext *sealer = others[2].get();
+    int outLen = -1;
+    const unsigned char *out = Run(sealer, plaintext, plaintextLen, outLen);
+    REQUIRE(out);
+    Bytes before = ToBytes(out, outLen);
+    int len = 0;
+    CHECK(!UnsealOnionEx(sealer, onion.get(), onionLen, len));
+    CHECK(!UnsealOnion(sealer, onion.get(), len));
+    CHECK(ToBytes(out, outLen) == before);
+
+    // a private-key decryption context still removes the layer
+    ContextPtr unsealer(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase));
+    REQUIRE(unsealer);
+    CHECK(UnsealOnionEx(unsealer.get(), onion.get(), onionLen, len));
+    CHECK(len == ADDRESS_SIZE + plaintextLen);
+}

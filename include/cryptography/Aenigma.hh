@@ -122,7 +122,8 @@ extern "C"
     // Removes one layer with a private-key decryption context: returns the layer's 32-byte address
     // followed by the next inner layer (or, for the innermost layer, the plaintext), owned by the
     // context (see above); plaintextLen receives its length. On failure returns nullptr and sets
-    // plaintextLen to -1.
+    // plaintextLen to -1. Any other kind of context is refused without running it, so its last output
+    // stays valid (since 7.2; before, an encryption context returned its ciphertext as the layer).
     // onionLen is the length of the onion: it must be exactly DecodeOnionSize(onion) + 2, as returned
     // by SealOnion (outLen) or, for an inner layer, plaintextLen - 32. Any other length is rejected
     // without reading past the buffer: shorter means truncated or a forged header, longer means
@@ -132,7 +133,7 @@ extern "C"
     // As UnsealOnionEx, but without the buffer size: it trusts the onion's 2-byte header, so a
     // truncated or forged onion is read past the end of its buffer. The caller must ensure the
     // buffer holds DecodeOnionSize(onion) + 2 bytes; for onions received from others, prefer
-    // UnsealOnionEx.
+    // UnsealOnionEx. Like UnsealOnionEx, it refuses any context but a private-key decryption context.
     const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned char *onion, int &plaintextLen);
 
     // Verifies in = data | signature (as produced by a signature context) with a verification

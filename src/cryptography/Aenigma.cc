@@ -375,10 +375,18 @@ extern "C" unsigned int DecodeOnionSize(const unsigned char *onion)
     return size;
 }
 
+// Only a private-key decryption context can remove a layer. Any other context also runs on the
+// envelope and may succeed (an encryption context encrypts it), and its output would be taken for
+// the next address and inner layer: refuse it before running, so its last output stays valid.
+static bool IsUnsealingContext(const CryptoContext *ctx)
+{
+    return ctx and ctx->getOperation() == CryptoOperation::Unsealing;
+}
+
 extern "C" const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned char *onion, int &plaintextLen)
 {
     plaintextLen = -1;
-    if (not onion or not ctx)
+    if (not onion or not IsUnsealingContext(ctx))
     {
         return nullptr;
     }
@@ -392,7 +400,7 @@ extern "C" const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned c
 extern "C" const unsigned char *UnsealOnionEx(CryptoContext *ctx, const unsigned char *onion, unsigned int onionLen, int &plaintextLen)
 {
     plaintextLen = -1;
-    if (not onion or not ctx or onionLen < ONION_HEADER_SIZE)
+    if (not onion or not IsUnsealingContext(ctx) or onionLen < ONION_HEADER_SIZE)
     {
         return nullptr;
     }
