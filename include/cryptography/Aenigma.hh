@@ -142,7 +142,10 @@ extern "C"
     bool RunVerification(CryptoContext *ctx, const unsigned char *in, unsigned int inLen);
 
     // Size helpers. Results that depend on a key are -1 for an invalid key; a plaintext or open
-    // envelope size is negative when the ciphertext is too short to be valid.
+    // envelope size is negative (any negative value, not only -1) when the ciphertext is too short to
+    // be valid: test for < 0. A result that would not fit is -1 (0 for GetAesGcmCiphertextSize)
+    // instead of wrapping around; before 7.2 it wrapped. Lengths over INT_MAX are -1 as well, since no
+    // operation accepts them.
 
     unsigned int GetAesGcmCiphertextSize(unsigned int plaintext);
 

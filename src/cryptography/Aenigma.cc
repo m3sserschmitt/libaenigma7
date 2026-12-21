@@ -480,13 +480,28 @@ extern "C" void FreeOnion(const unsigned char *onion)
     delete[] onion;
 }
 
+// The size helpers are used to check untrusted lengths, so a result that does not fit is reported as
+// a failure instead of wrapping around (which also avoids signed overflow, undefined behaviour). No
+// operation accepts more than INT_MAX bytes (see CryptoContext::setInput), so neither do they.
+
 extern "C" unsigned int GetAesGcmCiphertextSize(unsigned int plaintext)
 {
+    // unsigned result: 0 is the failure value, since no ciphertext is shorter than IV + tag
+    if (plaintext > (unsigned int)INT_MAX - IV_SIZE - TAG_SIZE)
+    {
+        return 0;
+    }
+
     return plaintext + IV_SIZE + TAG_SIZE;
 }
 
 extern "C" int GetAesGcmPlaintextSize(unsigned int ciphertext)
 {
+    if (ciphertext > INT_MAX)
+    {
+        return -1;
+    }
+
     return (int)ciphertext - TAG_SIZE - IV_SIZE;
 }
 
@@ -506,19 +521,37 @@ extern "C" int GetPKeySize(const char *publicKey)
 extern "C" int GetEnvelopeSize(unsigned int plaintextLen, const char *publicKey)
 {
     int pKeySize = GetPKeySize(publicKey);
-    return pKeySize < 0 ? -1 : pKeySize + IV_SIZE + TAG_SIZE + (int)plaintextLen;
+
+    if (pKeySize < 0 or plaintextLen > (unsigned int)(INT_MAX - pKeySize - IV_SIZE - TAG_SIZE))
+    {
+        return -1;
+    }
+
+    return pKeySize + IV_SIZE + TAG_SIZE + (int)plaintextLen;
 }
 
 extern "C" int GetOpenEnvelopeSize(unsigned int envelopeSize, const char *publicKey)
 {
     int pKeySize = GetPKeySize(publicKey);
-    return pKeySize < 0 ? -1 : (int)envelopeSize - pKeySize - IV_SIZE - TAG_SIZE;
+
+    if (pKeySize < 0 or envelopeSize > INT_MAX)
+    {
+        return -1;
+    }
+
+    return (int)envelopeSize - pKeySize - IV_SIZE - TAG_SIZE;
 }
 
 extern "C" int GetSignedDataSize(unsigned int dataSize, const char *publicKey)
 {
     int pKeySize = GetPKeySize(publicKey);
-    return pKeySize < 0 ? -1 : pKeySize + (int)dataSize;
+
+    if (pKeySize < 0 or dataSize > (unsigned int)(INT_MAX - pKeySize))
+    {
+        return -1;
+    }
+
+    return pKeySize + (int)dataSize;
 }
 
 extern "C" int GetAddressSize()

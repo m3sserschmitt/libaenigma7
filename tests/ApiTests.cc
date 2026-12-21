@@ -2,6 +2,7 @@
 #include "TestUtils.hh"
 #include "TestData.hh"
 
+#include <climits>
 #include <cstring>
 #include <openssl/crypto.h>
 
@@ -47,6 +48,40 @@ TEST_CASE(AddressSize)
 {
     CHECK(GetAddressSize() == ADDRESS_SIZE);
     CHECK(strlen(address) == 2 * (size_t)GetAddressSize());
+}
+
+// The size helpers check untrusted lengths: a result that does not fit an int is a failure, never a
+// wrapped-around small or negative size
+TEST_CASE(SizeHelpersRejectOverflow)
+{
+    const unsigned int overhead = IV_SIZE + TAG_SIZE;
+    const unsigned int keySize = (unsigned int)GetPKeySize(publicKey);
+
+    CHECK(GetAesGcmCiphertextSize(INT_MAX - overhead) == (unsigned int)INT_MAX);
+    CHECK(GetAesGcmCiphertextSize(INT_MAX - overhead + 1) == 0);
+    CHECK(GetAesGcmCiphertextSize(UINT_MAX - 10) == 0);
+    CHECK(GetAesGcmCiphertextSize(UINT_MAX) == 0);
+
+    CHECK(GetAesGcmPlaintextSize(INT_MAX) == INT_MAX - (int)overhead);
+    CHECK(GetAesGcmPlaintextSize((unsigned int)INT_MAX + 1) == -1);
+    CHECK(GetAesGcmPlaintextSize(UINT_MAX) == -1);
+
+    CHECK(GetEnvelopeSize(INT_MAX - keySize - overhead, publicKey) == INT_MAX);
+    CHECK(GetEnvelopeSize(INT_MAX - keySize - overhead + 1, publicKey) == -1);
+    CHECK(GetEnvelopeSize(INT_MAX, publicKey) == -1);
+    CHECK(GetEnvelopeSize(UINT_MAX, publicKey) == -1);
+
+    CHECK(GetOpenEnvelopeSize(INT_MAX, publicKey) == INT_MAX - (int)(keySize + overhead));
+    CHECK(GetOpenEnvelopeSize((unsigned int)INT_MAX + 1, publicKey) == -1);
+    CHECK(GetOpenEnvelopeSize(UINT_MAX, publicKey) == -1);
+
+    CHECK(GetSignedDataSize(INT_MAX - keySize, publicKey) == INT_MAX);
+    CHECK(GetSignedDataSize(INT_MAX - keySize + 1, publicKey) == -1);
+    CHECK(GetSignedDataSize(UINT_MAX, publicKey) == -1);
+
+    // too short is still any negative value: callers test < 0
+    CHECK(GetAesGcmPlaintextSize(5) == 5 - (int)overhead);
+    CHECK(GetOpenEnvelopeSize(10, publicKey) < -1);
 }
 
 TEST_CASE(ConstantGetters)
