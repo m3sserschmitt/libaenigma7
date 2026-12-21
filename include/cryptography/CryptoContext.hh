@@ -2,6 +2,7 @@
 #define CRYPTO_CONTEXT_HH
 
 #include "CryptoMachine.hh"
+#include "CryptoOperation.hh"
 #include "Key.hh"
 
 #include <climits>
@@ -12,6 +13,7 @@ private:
     Key *key;
     EvpContext *cipher;
     CryptoMachine *cryptoMachine;
+    CryptoOperation operation;
 
     [[nodiscard]] bool notNullCryptoMachine() const { return this->cryptoMachine != nullptr; }
 
@@ -36,11 +38,12 @@ private:
 public:
     ~CryptoContext() { this->cleanup(); }
 
-    CryptoContext(Key *key, EvpContext *cipher, CryptoMachine *cryptoMachine)
+    CryptoContext(Key *key, EvpContext *cipher, CryptoMachine *cryptoMachine, CryptoOperation operation)
     {
         this->cryptoMachine = cryptoMachine;
         this->key = key;
         this->cipher = cipher;
+        this->operation = operation;
     }
 
     CryptoContext(const CryptoContext &) = delete;
@@ -51,6 +54,7 @@ public:
         this->cryptoMachine = nullptr;
         this->key = nullptr;
         this->cipher = nullptr;
+        this->operation = CryptoOperation::None;
     }
 
     bool setInput(const unsigned char *data, unsigned int dataLen)
@@ -80,6 +84,8 @@ public:
     {
         return this->notNullCryptoMachine() ? this->cryptoMachine->getOutput() : nullptr;
     }
+
+    [[nodiscard]] CryptoOperation getOperation() const { return this->operation; }
 
     bool run() { return this->notNullCryptoMachine() and this->cryptoMachine->run(); }
 

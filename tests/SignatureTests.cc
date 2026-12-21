@@ -193,3 +193,38 @@ TEST_CASE(SignatureVerificationWithInvalidKeyRejectsAnyInput)
         CHECK(!RunVerification(ctx.get(), input.data(), len));
     }
 }
+
+TEST_CASE(VerificationRefusesOtherContexts)
+{
+    // every other kind of context would run on the input and succeed; RunVerification must not read
+    // that as a valid signature, neither for valid signed data nor for junk
+    ContextPtr others[] = {
+        ContextPtr(CreateSymmetricEncryptionContext(symmetricKey)),
+        ContextPtr(CreateSymmetricDecryptionContext(symmetricKey)),
+        ContextPtr(CreateAsymmetricEncryptionContext(publicKey)),
+        ContextPtr(CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase)),
+        ContextPtr(CreateSignatureContext(privateKey, privateKeyPassphrase)),
+    };
+    Bytes junk = Pattern(512);
+
+    for (ContextPtr &ctx : others)
+    {
+        REQUIRE(ctx);
+        CHECK(!RunVerification(ctx.get(), signedData, signedDatalen));
+        CHECK(!RunVerification(ctx.get(), junk.data(), (unsigned int)junk.size()));
+    }
+
+    // a refused call does not run the context: its last output stays valid
+    CryptoContext *encryptor = others[0].get();
+    int outLen = -1;
+    const unsigned char *out = Run(encryptor, plaintext, plaintextLen, outLen);
+    REQUIRE(out);
+    Bytes before = ToBytes(out, outLen);
+    CHECK(!RunVerification(encryptor, signedData, signedDatalen));
+    CHECK(ToBytes(out, outLen) == before);
+
+    // a verification context still verifies
+    ContextPtr verify(CreateVerificationContext(publicKey));
+    REQUIRE(verify);
+    CHECK(RunVerification(verify.get(), signedData, signedDatalen));
+}

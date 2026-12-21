@@ -346,6 +346,13 @@ extern "C" const unsigned char *Run(CryptoContext *ctx, const unsigned char *in,
 
 extern "C" bool RunVerification(CryptoContext *ctx, const unsigned char *in, unsigned int inLen)
 {
+    // any other context also runs on the input and succeeds (an encryption context encrypts it), which
+    // would read as a valid signature: refuse it before running, so its last output stays valid
+    if (not ctx or ctx->getOperation() != CryptoOperation::Verification)
+    {
+        return false;
+    }
+
     const EncrypterData *plaintext = RunEx(ctx, in, inLen);
 
     return plaintext != nullptr and not plaintext->isError();

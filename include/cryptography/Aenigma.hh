@@ -136,7 +136,9 @@ extern "C"
     const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned char *onion, int &plaintextLen);
 
     // Verifies in = data | signature (as produced by a signature context) with a verification
-    // context; false if the signature does not match or on any failure.
+    // context; false if the signature does not match or on any failure. Any other kind of context is
+    // refused with false (since 7.2; before, it ran on the input and returned true), without running
+    // it, so its last output stays valid.
     bool RunVerification(CryptoContext *ctx, const unsigned char *in, unsigned int inLen);
 
     // Size helpers. Results that depend on a key are -1 for an invalid key; a plaintext or open
