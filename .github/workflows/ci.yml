@@ -1,14 +1,15 @@
 name: CI
 
+# push only: a pull request from a branch of this repository is already tested by the push of that
+# branch, and listing pull_request as well ran every job twice
 on:
   push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# a newer push to the same branch or pull request cancels the run still going for the older one
+# a newer push to the same branch cancels the run still going for the older one
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
