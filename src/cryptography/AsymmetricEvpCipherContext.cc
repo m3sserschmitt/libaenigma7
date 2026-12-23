@@ -15,9 +15,19 @@ EncrypterResult *AsymmetricEvpCipherContext::createEnvelope() const
     memcpy(envelope + N + IV_SIZE, this->getOutBuffer(), P);
     memcpy(envelope + N + IV_SIZE + P, this->getTag(), TAG_SIZE);
 
-    auto *result = new EncrypterResult(envelope, envelopeSize);
+    EncrypterResult *result = nullptr;
+    try
+    {
+        result = new EncrypterResult(envelope, envelopeSize);
+    }
+    catch (...)
+    {
+        SecureWipe(envelope, envelopeSize);
+        delete[] envelope;
+        throw;
+    }
 
-    memset(envelope, 0, envelopeSize);
+    SecureWipe(envelope, envelopeSize);
     delete[] envelope;
 
     return result;
@@ -27,7 +37,7 @@ const unsigned char *AsymmetricEvpCipherContext::readEnvelope(const EncrypterDat
 {
     cipherLen = -1;
 
-    if (not in or not in->getData())
+    if (not this->hasEnvelopeMinimumSize(in))
     {
         return nullptr;
     }
@@ -47,14 +57,17 @@ const unsigned char *AsymmetricEvpCipherContext::readEnvelope(const EncrypterDat
 
 EncrypterResult *AsymmetricEvpCipherContext::decrypt(const EncrypterData *in)
 {
-    if (not in or not in->getData())
+    if (not this->hasEnvelopeMinimumSize(in))
     {
         return this->abort();
     }
 
     this->cleanup();
 
-    this->openEnvelopeAllocateMemory(in);
+    if (not this->openEnvelopeAllocateMemory(in))
+    {
+        return this->abort();
+    }
 
     int cipherLen;
     const unsigned char *ciphertext = this->readEnvelope(in, cipherLen);
@@ -113,7 +126,10 @@ EncrypterResult *AsymmetricEvpCipherContext::encrypt(const EncrypterData *in)
 
     this->cleanup();
 
-    this->sealEnvelopeAllocateMemory(in);
+    if (not this->sealEnvelopeAllocateMemory(in))
+    {
+        return this->abort();
+    }
 
     auto *pKey = (EVP_PKEY *)this->getKey()->getKeyData();
 

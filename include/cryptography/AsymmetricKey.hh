@@ -16,6 +16,15 @@ protected:
 
     static char *AllocatePassphraseBuffer(const char *passphrase, int &outSize);
 
+    static void FreePassphraseBuffer(char *passphrase, int size);
+
+    /**
+     * @brief OpenSSL PEM password callback that never supplies a passphrase. Pass it instead of
+     * nullptr: a null callback makes OpenSSL fall back to prompting on the terminal, which
+     * blocks the calling process.
+     */
+    static int NoPassphraseCallback(char *buf, int size, int rwflag, void *userData);
+
     virtual void setKeyFromBio(void *bio, char *passphrase) = 0;
 
     virtual void setKeyFromFile(FILE *file, char *passphrase) = 0;

@@ -3,6 +3,8 @@
 
 #include <cstring>
 
+#include "SecureMemory.hh"
+
 class EncrypterData
 {
 private:
@@ -27,7 +29,7 @@ public:
     {
         if (this->data)
         {
-            memset(this->data, 0, dataSize);
+            SecureWipe(this->data, this->dataSize);
         }
 
         delete[] this->data;

@@ -10,10 +10,12 @@ void EvpCipherContext::freeCipherContext()
     this->cipherContext = nullptr;
 }
 
-void EvpCipherContext::allocateCipherContext()
+bool EvpCipherContext::allocateCipherContext()
 {
     this->freeCipherContext();
     this->cipherContext = EVP_CIPHER_CTX_new();
+
+    return this->cipherContext != nullptr;
 }
 
 bool EvpCipherContext::generateIV()
@@ -21,13 +23,14 @@ bool EvpCipherContext::generateIV()
     auto *randomData = new unsigned char[IV_SIZE + 1];
     if(RAND_bytes(randomData, IV_SIZE) != 1)
     {
+        SecureWipe(randomData, IV_SIZE);
         delete[] randomData;
         return false;
     }
     
     bool ok = this->writeIV(randomData);
 
-    memset(randomData, 0, IV_SIZE);
+    SecureWipe(randomData, IV_SIZE);
     delete[] randomData;
 
     return ok;

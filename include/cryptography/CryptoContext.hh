@@ -4,6 +4,8 @@
 #include "CryptoMachine.hh"
 #include "Key.hh"
 
+#include <climits>
+
 class CryptoContext
 {
 private:
@@ -53,6 +55,19 @@ public:
 
     bool setInput(const unsigned char *data, unsigned int dataLen)
     {
+        // EncrypterData allocates dataLen bytes even for null data, so a null pointer with a
+        // non-zero length would be processed as uninitialised memory; null with 0 is empty input
+        if (data == nullptr and dataLen > 0)
+        {
+            return false;
+        }
+
+        // OpenSSL takes int lengths: larger inputs would be truncated or turn negative
+        if (dataLen > INT_MAX)
+        {
+            return false;
+        }
+
         if (notNullCryptoMachine())
         {
             this->cryptoMachine->setInput(data, dataLen);
@@ -68,11 +83,13 @@ public:
 
     bool run() { return this->notNullCryptoMachine() and this->cryptoMachine->run(); }
 
+    // reverse order of dependency: the machine uses the cipher, and the cipher uses the key, so
+    // nothing is ever left pointing at a freed object while it is being destroyed
     void cleanup()
     {
         this->freeCryptoMachine();
-        this->freeKey();
         this->freeCipher();
+        this->freeKey();
     }
 };
 

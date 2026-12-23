@@ -10,14 +10,17 @@ private:
 
     unsigned char *inSig;
     unsigned int inSigLen;
+    unsigned int inSigCapacity; // bytes allocated
 
     void freeInSig()
     {
         if (this->inSig)
         {
-            memset(this->inSig, 0, this->inSigLen);
+            SecureWipe(this->inSig, this->inSigCapacity);
             delete[] this->inSig;
             this->inSig = nullptr;
+            this->inSigLen = 0;
+            this->inSigCapacity = 0;
         }
     }
 
@@ -25,6 +28,7 @@ private:
     {
         this->freeInSig();
         this->inSig = new unsigned char[len + 1];
+        this->inSigCapacity = len + 1;
     }
 
     bool writeInSig(const unsigned char *inSigData, unsigned int len)
@@ -41,7 +45,18 @@ private:
 
     void freeMdContext();
 
-    bool allocateMdContext();
+    // false if OpenSSL could not allocate the context (out of memory)
+    [[nodiscard]] bool allocateMdContext();
+
+    /**
+     * @brief Check that the input is large enough to hold a signature (key size bytes).
+     * Fails if the key is not loaded, as its size is then unknown.
+     */
+    [[nodiscard]] bool hasSignatureMinimumSize(const EncrypterData *in) const
+    {
+        int keySize = this->getKeySize();
+        return in and in->getData() and keySize > 0 and in->getDataSize() >= (unsigned int)keySize;
+    }
 
     /**
      * @brief Create a signature
@@ -70,6 +85,7 @@ public:
         this->mdContext = nullptr;
         this->inSig = nullptr;
         this->inSigLen = 0;
+        this->inSigCapacity = 0;
     }
 
     ~EvpMdContext() override

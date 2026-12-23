@@ -1,4 +1,5 @@
 #include "cryptography/AsymmetricKey.hh"
+#include "cryptography/SecureMemory.hh"
 
 #include <cstring>
 #include <openssl/bio.h>
@@ -14,33 +15,42 @@ char *AsymmetricKey::AllocatePassphraseBuffer(const char *passphrase, int &outSi
 
     outSize = (int)strlen(passphrase);
     char *newBuffer = new char[outSize + 1];
-    strncpy(newBuffer, passphrase, outSize);
-    newBuffer[outSize] = 0;
+    memcpy(newBuffer, passphrase, outSize + 1); // the length is known: copy the terminator with it
 
     return newBuffer;
+}
+
+int AsymmetricKey::NoPassphraseCallback(char *, int, int, void *)
+{
+    return -1;
+}
+
+void AsymmetricKey::FreePassphraseBuffer(char *passphrase, int size)
+{
+    if (passphrase)
+    {
+        SecureWipe(passphrase, size);
+        delete[] passphrase;
+    }
 }
 
 bool AsymmetricKey::setKeyData(const unsigned char *keyData, unsigned int len, const char *passphrase)
 {
     this->freeKey();
 
-    BIO *bio = BIO_new_mem_buf((const char *)keyData, (int)len);
-
-    if (not bio)
-    {
-        return false;
-    }
-
+    // allocate the passphrase copy first: it may throw, and nothing must be open by then
     int pLen;
     char *p = AllocatePassphraseBuffer(passphrase, pLen);
-    this->setKeyFromBio(bio, p);
 
-    BIO_free(bio);
-    if (p)
+    BIO *bio = BIO_new_mem_buf((const char *)keyData, (int)len);
+
+    if (bio)
     {
-        memset(p, 0, pLen);
-        delete[] p;
+        this->setKeyFromBio(bio, p);
+        BIO_free(bio);
     }
+
+    FreePassphraseBuffer(p, pLen);
 
     return this->notNullKeyData();
 }
@@ -49,23 +59,20 @@ bool AsymmetricKey::readKeyFile(const char *path, const char *passphrase)
 {
     this->freeKey();
 
-    FILE *keyFile = fopen(path, "r");
-
-    if (not keyFile)
-    {
-        return false;
-    }
-
+    // allocate the passphrase copy first: it may throw, and nothing must be open by then
     int pLen;
     char *p = AllocatePassphraseBuffer(passphrase, pLen);
-    this->setKeyFromFile(keyFile, p);
 
-    fclose(keyFile);
-    if (p)
+    FILE *keyFile = fopen(path, "r");
+
+    if (keyFile)
     {
-        memset(p, 0, pLen);
-        delete[] p;
+        this->setKeyFromFile(keyFile, p);
+        fclose(keyFile);
     }
+
+    FreePassphraseBuffer(p, pLen);
+
     return this->notNullKeyData();
 }
 

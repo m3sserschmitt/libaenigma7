@@ -5,6 +5,7 @@
 #include "EncrypterData.hh"
 #include "EncrypterResult.hh"
 #include "Key.hh"
+#include "SecureMemory.hh"
 
 class EvpContext
 {
@@ -12,7 +13,8 @@ private:
     Key *key;
 
     unsigned char *outBuffer;
-    int outBufferSize;
+    int outBufferSize;          // bytes of output written so far
+    unsigned int outBufferCapacity; // bytes allocated: what must be wiped, even after a failure
 
 protected:
     Key *getKey() { return this->key; }
@@ -29,16 +31,21 @@ protected:
 
     [[nodiscard]] unsigned int getOutBufferSize() const { return this->outBufferSize; }
 
+    void setOutBufferCapacity(unsigned int outBufferCapacityLen) { this->outBufferCapacity = outBufferCapacityLen; }
+
+    [[nodiscard]] unsigned int getOutBufferCapacity() const { return this->outBufferCapacity; }
+
     void freeOutBuffer()
     {
         unsigned char *outBufferData = this->getOutBuffer();
 
         if (outBufferData)
         {
-            memset(outBufferData, 0, this->getOutBufferSize());
+            SecureWipe(outBufferData, this->getOutBufferCapacity());
             delete[] outBufferData;
             this->setOutBuffer(nullptr);
             this->setOutBufferSize(0);
+            this->setOutBufferCapacity(0);
         }
     }
 
@@ -48,6 +55,7 @@ protected:
         {
             this->setOutBuffer(new unsigned char[len + 1]);
             this->setOutBufferSize(0);
+            this->setOutBufferCapacity(len + 1);
         }
     }
 
@@ -63,6 +71,7 @@ public:
         this->key = key;
         this->outBuffer = nullptr;
         this->outBufferSize = 0;
+        this->outBufferCapacity = 0;
     }
 
     virtual ~EvpContext() { this->freeOutBuffer(); }

@@ -16,7 +16,8 @@ protected:
 
     void freeCipherContext();
 
-    void allocateCipherContext();
+    // false if OpenSSL could not allocate the context (out of memory)
+    [[nodiscard]] bool allocateCipherContext();
 
     unsigned char * getTag() { return this->tag; }
 
@@ -57,7 +58,7 @@ protected:
 
         if (ivData)
         {
-            memset(ivData, 0, IV_SIZE);
+            SecureWipe(ivData, IV_SIZE);
             delete[] ivData;
             this->iv = nullptr;
         }
@@ -79,7 +80,7 @@ protected:
 
         if (tagData)
         {
-            memset(tagData, 0, TAG_SIZE);
+            SecureWipe(tagData, TAG_SIZE);
             delete[] tagData;
             this->tag = nullptr;
         }

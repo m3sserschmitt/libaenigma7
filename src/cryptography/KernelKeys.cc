@@ -1,10 +1,16 @@
 #ifndef __ANDROID__
 #include "cryptography/KernelKeys.hh"
 #include "cryptography/Constants.hh"
+#include "cryptography/SecureMemory.hh"
 
 #include <stdio.h>
 #include <unistd.h>
+// keyutils < 1.6.3 ships a header without __cplusplus guards; without this the
+// symbols get C++ name mangling and fail to resolve against libkeyutils.
+extern "C"
+{
 #include <keyutils.h>
+}
 #include <cstring>
 #include <sys/fsuid.h>
 
@@ -59,11 +65,8 @@ extern "C" int CreateKernelKey(const char *keyMaterial, unsigned int keyMaterial
         return -1;
     }
 
-    if (keyctl(KEYCTL_LINK, handle, ring) == -1)
-    {
-        return -1;
-    }
-
+    // add_key has already linked the key into ring: a separate KEYCTL_LINK is redundant, and when it
+    // failed it returned -1 while leaving the new key in the keyring
     if (keyctl_setperm(handle, KEY_POS_VIEW | KEY_POS_READ | KEY_POS_WRITE | KEY_POS_SEARCH | KEY_POS_SETATTR) == -1)
     {
         keyctl(KEYCTL_INVALIDATE, handle);
@@ -80,21 +83,21 @@ extern "C" int ReadKernelKey(int keyId, char *data)
         return -1;
     }
 
-    char *buffer = new char[MAX_KERNEL_KEY_SIZE + 1];
+    // on the stack, so this cannot throw: it runs inside an OpenSSL (C) password callback
+    char buffer[MAX_KERNEL_KEY_SIZE + 1];
     ssize_t bytesRead = keyctl_read(keyId, buffer, MAX_KERNEL_KEY_SIZE);
 
     if (bytesRead < 0 || bytesRead > MAX_KERNEL_KEY_SIZE)
     {
-        memset(buffer, 0, MAX_KERNEL_KEY_SIZE + 1);
-        delete[] buffer;
+        SecureWipe(buffer, sizeof(buffer));
         return -1;
     }
 
     memcpy(data, buffer, bytesRead);
     data[bytesRead] = 0;
 
-    memset(buffer, 0, MAX_KERNEL_KEY_SIZE + 1);
-    delete[] buffer;
+    // a plain memset of a stack buffer that is about to go out of scope is easily optimised away
+    SecureWipe(buffer, sizeof(buffer));
 
     return bytesRead;
 }

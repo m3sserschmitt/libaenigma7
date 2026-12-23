@@ -10,8 +10,19 @@ EncrypterResult *EvpMdContext::createSignedData(const EncrypterData *in) const
     memcpy(signedData, in->getData(), in->getDataSize());
     memcpy(signedData + in->getDataSize(), this->getOutBuffer(), this->getOutBufferSize());
 
-    auto *result = new EncrypterResult(signedData, signedDataSize);
+    EncrypterResult *result = nullptr;
+    try
+    {
+        result = new EncrypterResult(signedData, signedDataSize);
+    }
+    catch (...)
+    {
+        SecureWipe(signedData, signedDataSize);
+        delete[] signedData;
+        throw;
+    }
 
+    SecureWipe(signedData, signedDataSize);
     delete[] signedData;
 
     return result;
@@ -21,7 +32,7 @@ const unsigned char *EvpMdContext::readSignedData(const EncrypterData *in, int &
 {
     dataSize = -1;
 
-    if (in == nullptr or not in->getData())
+    if (not this->hasSignatureMinimumSize(in))
     {
         return nullptr;
     }
@@ -87,14 +98,19 @@ EncrypterResult *EvpMdContext::encrypt(const EncrypterData *in)
 
 EncrypterResult *EvpMdContext::decrypt(const EncrypterData *in)
 {
-    if (not in or not in->getData())
+    // reject before allocateInSig: a key size of -1 would wrap to a huge unsigned length
+    if (not this->hasSignatureMinimumSize(in))
     {
         return this->abort();
     }
 
     this->cleanup();
 
-    this->allocateMdContext();
+    if (not this->allocateMdContext())
+    {
+        return this->abort();
+    }
+
     this->allocateInSig(this->getKeySize());
 
     if (EVP_DigestVerifyInit((EVP_MD_CTX *)this->mdContext, nullptr, EVP_sha256(), nullptr, (EVP_PKEY *)this->getKey()->getKeyData()) != 1)

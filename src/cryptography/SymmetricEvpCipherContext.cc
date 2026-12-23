@@ -13,9 +13,19 @@ EncrypterResult *SymmetricEvpCipherContext::createEncryptedData() const
     memcpy(finalData + IV_SIZE, this->getOutBuffer(), bufferSize);
     memcpy(finalData + IV_SIZE + bufferSize, this->getTag(), TAG_SIZE);
 
-    auto *result = new EncrypterResult(finalData, finalDataSize);
+    EncrypterResult *result = nullptr;
+    try
+    {
+        result = new EncrypterResult(finalData, finalDataSize);
+    }
+    catch (...)
+    {
+        SecureWipe(finalData, finalDataSize);
+        delete[] finalData;
+        throw;
+    }
 
-    memset(finalData, 0, finalDataSize);
+    SecureWipe(finalData, finalDataSize);
     delete[] finalData;
 
     return result;
@@ -25,7 +35,7 @@ const unsigned char *SymmetricEvpCipherContext::readEncryptedData(const Encrypte
 {
     cipherLen = -1;
 
-    if (not in or not in->getData())
+    if (not in or not in->getData() or in->getDataSize() < IV_SIZE + TAG_SIZE)
     {
         return nullptr;
     }
@@ -51,8 +61,17 @@ EncrypterResult *SymmetricEvpCipherContext::encrypt(const EncrypterData *in)
 
     this->cleanup();
 
-    this->encryptionAllocateMemory(in);
-    this->generateIV();
+    if (not this->encryptionAllocateMemory(in))
+    {
+        return this->abort();
+    }
+
+    // never encrypt without a fresh random IV: the buffer is uninitialised, and a repeated
+    // or predictable GCM nonce breaks both confidentiality and authenticity
+    if (not this->generateIV())
+    {
+        return this->abort();
+    }
 
     if (EVP_EncryptInit_ex((EVP_CIPHER_CTX *)this->getCipherContext(), EVP_aes_256_gcm(), nullptr, (const unsigned char *)this->getKey()->getKeyData(), this->getIV()) != 1)
     {
@@ -89,13 +108,17 @@ EncrypterResult *SymmetricEvpCipherContext::encrypt(const EncrypterData *in)
 
 EncrypterResult *SymmetricEvpCipherContext::decrypt(const EncrypterData *in)
 {
-    if (not in or not in->getData())
+    // reject before decryptionAllocateMemory: its size computation is unsigned and would wrap
+    if (not in or not in->getData() or in->getDataSize() < IV_SIZE + TAG_SIZE)
     {
         return this->abort();
     }
 
     this->cleanup();
-    this->decryptionAllocateMemory(in);
+    if (not this->decryptionAllocateMemory(in))
+    {
+        return this->abort();
+    }
 
     int cipherLen;
     const unsigned char *ciphertext = this->readEncryptedData(in, cipherLen);

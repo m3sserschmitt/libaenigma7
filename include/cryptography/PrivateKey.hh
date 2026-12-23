@@ -7,9 +7,14 @@ class PrivateKey : public AsymmetricKey
 {
 private:
 #ifndef __ANDROID__
+    // shared by all threads, guarded by a mutex (see PrivateKey.cc)
     static char masterPassphraseName[];
 
-    static int masterPassphraseHandle;
+    // per thread: the key lives in the creating thread's keyring, which other threads cannot read
+    static thread_local int masterPassphraseHandle;
+
+    // a handle >= 0 becomes this thread's master passphrase; a failure keeps the current one
+    static int keepHandleOnSuccess(int handle);
 
     static int readMasterPassphraseCallback(char *buf, int size, int rwflag, void *u);
 #endif
