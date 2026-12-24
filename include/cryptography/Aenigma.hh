@@ -7,10 +7,10 @@
 // Conventions for the whole API:
 //   - Failure is reported with nullptr, -1 (outLen / plaintextLen / sizes) or false; no function
 //     throws or lets an exception escape.
-//   - Buffers returned by Run, RunEx and UnsealOnionEx belong to the context: do not free them. They
-//     stay valid until the next call that runs the same context (Run, RunEx, RunVerification,
-//     UnsealOnionEx, whether it succeeds or fails) or until FreeContext; then they are wiped and
-//     freed. Copy what must outlive that.
+//   - Buffers returned by Run, RunEx, UnsealOnionEx and UnsealOnion belong to the context: do not
+//     free them. They stay valid until the next call that runs the same context (Run, RunEx,
+//     RunVerification, UnsealOnionEx, UnsealOnion, whether it succeeds or fails) or until
+//     FreeContext; then they are wiped and freed. Copy what must outlive that.
 //   - The buffer returned by SealOnion belongs to the caller, who releases it with FreeOnion (or,
 //     as before 7.2, with delete[]).
 //   - A context may be used by one thread at a time; different threads may use different contexts.
@@ -126,9 +126,12 @@ extern "C"
     // 0 for nullptr.
     unsigned int DecodeOnionSize(const unsigned char *onion);
 
-    // Removes one layer with a private-key decryption context: returns the layer's 32-byte address
-    // followed by the next inner layer (or, for the innermost layer, the plaintext), owned by the
-    // context (see above); plaintextLen receives its length. On failure returns nullptr and sets
+    // Removes one layer with a private-key decryption context: returns the opened layer, owned by the
+    // context (see above); plaintextLen receives its length. The layer is returned as it is: layers
+    // built by SealOnion hold a 32-byte address followed by the next inner layer (or, for the
+    // innermost layer, the plaintext), but the sender controls the contents and an innermost layer
+    // may hold no address at all. A caller that splits off the address must first check that
+    // plaintextLen >= 32 (ADDRESS_SIZE). On failure returns nullptr and sets
     // plaintextLen to -1. Any other kind of context is refused without running it, so its last output
     // stays valid (since 7.2; before, an encryption context returned its ciphertext as the layer).
     // onionLen is the length of the onion: it must be exactly DecodeOnionSize(onion) + 2, as returned
