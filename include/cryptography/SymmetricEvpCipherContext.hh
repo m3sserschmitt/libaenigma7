@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #ifndef SYMMETRIC_EVP_CIPHER_CONTEXT_HH
 #define SYMMETRIC_EVP_CIPHER_CONTEXT_HH
 

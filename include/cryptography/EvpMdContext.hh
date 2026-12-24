@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #ifndef EVP_MD_CONTEXT_HH
 #define EVP_MD_CONTEXT_HH
 

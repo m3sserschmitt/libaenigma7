@@ -1,4 +1,8 @@
 #!/bin/bash
+
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 # Build and run the test suite. Pass --sanitize to build with ASan/UBSan, or --tsan to build with
 # ThreadSanitizer (the two cannot be combined).
 # Set LIBAENIGMA_TEST_REQUIRE_KEYRING=1 to fail, instead of skip, tests that need a kernel keyring.

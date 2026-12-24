@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #ifndef FAILING_OPENSSL_CONTEXTS_HH
 #define FAILING_OPENSSL_CONTEXTS_HH
 

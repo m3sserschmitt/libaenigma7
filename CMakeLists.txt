@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 cmake_minimum_required(VERSION 3.22.0)
 project(libaenigma VERSION 7.2.0)
 
