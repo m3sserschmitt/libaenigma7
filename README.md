@@ -1,4 +1,17 @@
-## Getting Started
+## libaenigma - Cryptography Library of Aenigma
+
+![Status](https://img.shields.io/badge/status-active-brightgreen)
+![OpenSSL](https://img.shields.io/badge/openssl-%3E%3D%203.0-blue)
+![C++](https://img.shields.io/badge/c%2B%2B-17-blue)
+![Platform](https://img.shields.io/badge/platform-linux%20amd64%20%7C%20arm64%20%7C%20android-lightgrey)
+[![CI](https://github.com/m3sserschmitt/libaenigma7/actions/workflows/ci.yml/badge.svg)](https://github.com/m3sserschmitt/libaenigma7/actions/workflows/ci.yml)
+
+libaenigma is the cryptography library of the Aenigma federated messaging system: AES-256-GCM
+encryption, RSA envelopes and signatures, onion layers, and a master passphrase kept in the Linux
+kernel keyring, behind a C interface usable from C++, C#, Java and other languages. The
+[documentation](docs/README.md) describes each feature in its own chapter.
+
+### Getting Started
 
 These instructions will get you a copy of the project up and running on your local
 machine.
