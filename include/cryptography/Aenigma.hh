@@ -24,6 +24,13 @@ extern "C"
     // current master passphrase.
     bool SetMasterPassphraseName(const char *name);
 
+    // Copies the name set by SetMasterPassphraseName (or the default name, if none was set), followed
+    // by a terminating 0, into name, and returns its length; -1 if name is nullptr or the name and its
+    // terminator do not fit in capacity bytes, in which case name is left untouched. A capacity of
+    // GetMasterPassphraseMaxNameSize() + 1 always suffices. The name is copied rather than returned
+    // as a pointer because another thread may change it at any time.
+    int GetMasterPassphraseName(char *name, unsigned int capacity);
+
     int SearchPersistentMasterPassphrase();
 
     int SearchMasterPassphrase();

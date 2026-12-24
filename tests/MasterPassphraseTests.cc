@@ -6,6 +6,7 @@
 #include "TestKeys.hh"
 
 #include <atomic>
+#include <cstring>
 #include <thread>
 #include <vector>
 
@@ -202,6 +203,68 @@ TEST_CASE(MasterPassphraseNameLengthLimits)
     CHECK(!SetMasterPassphraseName(""));
 }
 
+TEST_CASE(MasterPassphraseNameGetter)
+{
+    // each test runs in its own process, so the name starts as the default
+    char name[MASTER_PASSPHRASE_MAX_NAME_SIZE + 1];
+    CHECK(GetMasterPassphraseName(name, sizeof(name)) == (int)strlen(MASTER_PASSPHRASE_DEFAULT_NAME));
+    CHECK(strcmp(name, MASTER_PASSPHRASE_DEFAULT_NAME) == 0);
+
+    REQUIRE(SetMasterPassphraseName(TestPassphraseName));
+    CHECK(GetMasterPassphraseName(name, sizeof(name)) == (int)strlen(TestPassphraseName));
+    CHECK(strcmp(name, TestPassphraseName) == 0);
+
+    // the longest name fits in GetMasterPassphraseMaxNameSize() + 1 bytes
+    std::string longest(MASTER_PASSPHRASE_MAX_NAME_SIZE, 'n');
+    REQUIRE(SetMasterPassphraseName(longest.c_str()));
+    CHECK(GetMasterPassphraseName(name, GetMasterPassphraseMaxNameSize() + 1) == MASTER_PASSPHRASE_MAX_NAME_SIZE);
+    CHECK(longest == name);
+}
+
+TEST_CASE(MasterPassphraseNameGetterWhileAnotherThreadSetsIt)
+{
+    // the reader always sees one whole name, never a mix of two (TSan checks the locking)
+    const std::string first(100, 'a'), second(10, 'b');
+    REQUIRE(SetMasterPassphraseName(first.c_str()));
+    std::atomic<bool> stop(false);
+    std::thread writer([&] {
+        for (int i = 0; i < 2000; i++)
+        {
+            SetMasterPassphraseName((i % 2 ? first : second).c_str());
+        }
+        stop = true;
+    });
+
+    bool onlyWholeNames = true;
+    char name[MASTER_PASSPHRASE_MAX_NAME_SIZE + 1];
+    while (!stop)
+    {
+        int len = GetMasterPassphraseName(name, sizeof(name));
+        onlyWholeNames = onlyWholeNames && ((len == 100 && first == name) || (len == 10 && second == name));
+    }
+    writer.join();
+    CHECK(onlyWholeNames);
+}
+
+TEST_CASE(MasterPassphraseNameGetterRejectsSmallBuffer)
+{
+    REQUIRE(SetMasterPassphraseName("abcd"));
+
+    // no room for the terminator: -1, and the buffer is not touched
+    char name[8];
+    memset(name, 'x', sizeof(name));
+    CHECK(GetMasterPassphraseName(name, 4) == -1);
+    for (char c : name)
+    {
+        CHECK(c == 'x');
+    }
+    CHECK(GetMasterPassphraseName(name, 0) == -1);
+    CHECK(GetMasterPassphraseName(nullptr, sizeof(name)) == -1);
+
+    CHECK(GetMasterPassphraseName(name, 5) == 4);
+    CHECK(strcmp(name, "abcd") == 0);
+}
+
 TEST_CASE(RejectedMasterPassphraseNameKeepsPreviousName)
 {
     CreateMasterPassphraseOrSkip(privateKeyPassphrase);
@@ -210,6 +273,9 @@ TEST_CASE(RejectedMasterPassphraseNameKeepsPreviousName)
     CHECK(!SetMasterPassphraseName(tooLong.c_str()));
     CHECK(!SetMasterPassphraseName(""));
     CHECK(SearchMasterPassphrase() > 0);
+    char name[MASTER_PASSPHRASE_MAX_NAME_SIZE + 1];
+    CHECK(GetMasterPassphraseName(name, sizeof(name)) == (int)strlen(TestPassphraseName));
+    CHECK(strcmp(name, TestPassphraseName) == 0);
 
     RemoveMasterPassphrase();
 }

@@ -130,6 +130,11 @@ extern "C" bool SetMasterPassphraseName(const char *name)
     return PrivateKey::setMasterPassphraseName(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
 }
 
+extern "C" int GetMasterPassphraseName(char *name, unsigned int capacity)
+{
+    return PrivateKey::getMasterPassphraseName(name, capacity);
+}
+
 extern "C" int SearchPersistentMasterPassphrase()
 {
     return PrivateKey::searchPersistentMasterPassphrase();

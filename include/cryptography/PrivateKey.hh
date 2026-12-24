@@ -34,6 +34,7 @@ public:
     const PrivateKey &operator=(const PrivateKey &) = delete;
 #ifndef __ANDROID__
     static bool setMasterPassphraseName(const char *name, size_t len);
+    static int getMasterPassphraseName(char *name, size_t capacity);
     static int createMasterPassphrase(const char *passphrase, size_t len);
     static int createPersistentMasterPassphrase(const char *passphrase, size_t len);
     static int searchPersistentMasterPassphrase();

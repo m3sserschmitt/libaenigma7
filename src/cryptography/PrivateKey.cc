@@ -90,6 +90,25 @@ bool PrivateKey::setMasterPassphraseName(const char *name, size_t len)
     return true;
 }
 
+int PrivateKey::getMasterPassphraseName(char *name, size_t capacity)
+{
+    if (name == nullptr)
+    {
+        return -1;
+    }
+    // copied under the lock: another thread may change the name at any time, so a pointer to the
+    // shared buffer could be read while it is being rewritten
+    MasterPassphraseNameLock lock;
+    size_t len = strnlen(masterPassphraseName, MASTER_PASSPHRASE_MAX_NAME_SIZE);
+    if (len >= capacity)
+    {
+        return -1;
+    }
+    memcpy(name, masterPassphraseName, len);
+    name[len] = 0;
+    return (int)len;
+}
+
 int PrivateKey::searchPersistentMasterPassphrase()
 {
     MasterPassphraseNameLock lock;
