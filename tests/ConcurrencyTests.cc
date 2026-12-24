@@ -11,7 +11,7 @@
 
 // Many threads use the library at the same time, each with its own keys, its own contexts and its
 // own master passphrase (in its own thread keyring); every result is checked. Run it under
-// ThreadSanitizer (AENIGMA_ENABLE_TSAN) to also catch data races that happen not to corrupt results.
+// ThreadSanitizer (LIBAENIGMA_ENABLE_TSAN) to also catch data races that happen not to corrupt results.
 
 static const int ThreadCount = 8;
 static const int Iterations = 20;

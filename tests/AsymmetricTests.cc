@@ -139,7 +139,7 @@ TEST_CASE(AsymmetricDecryptionWithOtherKeyFails)
 
 TEST_CASE(AsymmetricDecryptionFromMissingFileFails)
 {
-    ContextPtr ctx(CreateAsymmetricDecryptionContextFromFile(AENIGMA_TEST_DATA_DIR "/does-not-exist.pem", privateKeyPassphrase));
+    ContextPtr ctx(CreateAsymmetricDecryptionContextFromFile(LIBAENIGMA_TEST_DATA_DIR "/does-not-exist.pem", privateKeyPassphrase));
 
     int outLen = 0;
     CHECK(!Run(ctx.get(), asymmetricCiphertext, asymmetricCipherLen, outLen));

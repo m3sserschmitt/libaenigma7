@@ -1,5 +1,5 @@
-#ifndef AENIGMA_TEST_DATA_HH
-#define AENIGMA_TEST_DATA_HH
+#ifndef TEST_DATA_HH
+#define TEST_DATA_HH
 
 // Fixed keys and known-answer vectors used across the test suite.
 // privateKey / publicKey / tests/private.pem form one pair (passphrase "12345678"),
@@ -214,6 +214,6 @@
                                        "VDns95nTDV2fQtRS/3EnngmLjwR1OY1JVxRdswzOxTA7EfJS0YWycPkYHg==\n"
                                        "-----END PUBLIC KEY-----\n";
 
-[[maybe_unused]] static const char *const privateKeyFile = AENIGMA_TEST_DATA_DIR "/private.pem";
+[[maybe_unused]] static const char *const privateKeyFile = LIBAENIGMA_TEST_DATA_DIR "/private.pem";
 
 #endif

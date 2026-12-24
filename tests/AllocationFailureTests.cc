@@ -11,7 +11,7 @@
 // turn (see InstrumentedAllocator.hh) and checks that:
 //   - no exception escapes the C API (std::bad_alloc through extern "C" is undefined behaviour),
 //   - the operation reports its documented failure value instead of a partial result,
-//   - nothing leaks (LeakSanitizer, in the AENIGMA_ENABLE_SANITIZERS build),
+//   - nothing leaks (LeakSanitizer, in the LIBAENIGMA_ENABLE_SANITIZERS build),
 //   - the context keeps working once allocations succeed again.
 // OpenSSL allocates with malloc and reports failures through return codes, so it is not affected.
 

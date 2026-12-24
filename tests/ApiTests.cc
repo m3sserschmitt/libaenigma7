@@ -159,7 +159,7 @@ TEST_CASE(RunExReportsOutput)
 
 TEST_CASE(ManyContextsCreatedAndFreed)
 {
-    // run under AENIGMA_ENABLE_SANITIZERS to catch leaks in context setup/teardown
+    // run under LIBAENIGMA_ENABLE_SANITIZERS to catch leaks in context setup/teardown
     for (int i = 0; i < 50; i++)
     {
         FreeContext(CreateSymmetricEncryptionContext(symmetricKey));
@@ -195,7 +195,7 @@ TEST_CASE(ContextCreationFailsWithoutPassphraseForEncryptedKey)
 
 TEST_CASE(ContextCreationFailsWithMissingKeyFile)
 {
-    const char *missing = AENIGMA_TEST_DATA_DIR "/does-not-exist.pem";
+    const char *missing = LIBAENIGMA_TEST_DATA_DIR "/does-not-exist.pem";
     CHECK(!ContextPtr(CreateAsymmetricEncryptionContextFromFile(missing)));
     CHECK(!ContextPtr(CreateAsymmetricDecryptionContextFromFile(missing, privateKeyPassphrase)));
     CHECK(!ContextPtr(CreateSignatureContextFromFile(missing, privateKeyPassphrase)));

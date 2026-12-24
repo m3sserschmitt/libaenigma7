@@ -1,5 +1,5 @@
-#ifndef AENIGMA_TEST_UTILS_HH
-#define AENIGMA_TEST_UTILS_HH
+#ifndef TEST_UTILS_HH
+#define TEST_UTILS_HH
 
 #include "cryptography/Aenigma.hh"
 
