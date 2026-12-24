@@ -24,6 +24,10 @@ extern "C"
     int SearchPersistentKernelKey(const char *description, int ringId);
 
     int GetKernelKeyMaxSize();
+
+    // KERNEL_KEY_TYPE: the type of the keys the functions above create and search, "user". A static
+    // string: do not free it.
+    const char *GetKernelKeyType();
 }
 #endif
 #endif

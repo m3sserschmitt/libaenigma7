@@ -96,6 +96,8 @@ TEST_CASE(ConstantGetters)
     CHECK(GetMasterPassphraseMaxNameSize() == MASTER_PASSPHRASE_MAX_NAME_SIZE);
     REQUIRE(GetMasterPassphraseDefaultName());
     CHECK(strcmp(GetMasterPassphraseDefaultName(), MASTER_PASSPHRASE_DEFAULT_NAME) == 0);
+    REQUIRE(GetKernelKeyType());
+    CHECK(strcmp(GetKernelKeyType(), KERNEL_KEY_TYPE) == 0);
 }
 
 // the getters describe the formats the library actually produces
@@ -121,6 +123,14 @@ TEST_CASE(OpenSslVersion)
     CHECK(strncmp(version, "OpenSSL", 7) == 0);
     // reports the libcrypto actually loaded, not the headers the library was compiled against
     CHECK(strcmp(version, OpenSSL_version(OPENSSL_VERSION)) == 0);
+}
+
+TEST_CASE(LibraryVersion)
+{
+    const char *version = GetLibraryVersion();
+    REQUIRE(version);
+    // the version in CMakeLists.txt, which also names the shared library file
+    CHECK(strcmp(version, LIBAENIGMA_TEST_EXPECTED_VERSION) == 0);
 }
 
 TEST_CASE(NullContextIsRejected)

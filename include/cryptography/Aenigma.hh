@@ -182,5 +182,9 @@ extern "C"
 
     // The version of the OpenSSL library (libcrypto) loaded at run time, e.g. "OpenSSL 3.0.2 15 Mar 2022".
     const char *GetOpenSslVersion();
+
+    // The version of this library, e.g. "7.2.0": the version it was built as, which is also part of
+    // the shared library's file name. A static string: do not free it.
+    const char *GetLibraryVersion();
 }
 #endif

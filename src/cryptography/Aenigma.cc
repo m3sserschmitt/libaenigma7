@@ -597,3 +597,13 @@ extern "C" const char *GetOpenSslVersion()
     // the libcrypto loaded at run time, which can differ from the headers the library was built with
     return OpenSSL_version(OPENSSL_VERSION);
 }
+
+// set by CMakeLists.txt from project(VERSION); a build without it must not report a made-up version
+#ifndef LIBAENIGMA_VERSION
+#error "LIBAENIGMA_VERSION is not defined: build the library with its CMakeLists.txt"
+#endif
+
+extern "C" const char *GetLibraryVersion()
+{
+    return LIBAENIGMA_VERSION;
+}

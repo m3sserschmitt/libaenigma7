@@ -167,4 +167,9 @@ extern "C" int GetKernelKeyMaxSize()
     return MAX_KERNEL_KEY_SIZE;
 }
 
+extern "C" const char *GetKernelKeyType()
+{
+    return KERNEL_KEY_TYPE;
+}
+
 #endif
