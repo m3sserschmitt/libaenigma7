@@ -1,5 +1,5 @@
-#ifndef DECRYPTION_RESULT_HH
-#define DECRYPTION_RESULT_HH
+#ifndef DECRYPTION_MACHINE_HH
+#define DECRYPTION_MACHINE_HH
 
 #include "CryptoMachine.hh"
 

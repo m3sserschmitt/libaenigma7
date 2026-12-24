@@ -1,5 +1,5 @@
-#ifndef LIB_AENIGMA_HH
-#define LIB_AENIGMA_HH
+#ifndef AENIGMA_HH
+#define AENIGMA_HH
 
 #include "cryptography/CryptoContext.hh"
 #include "cryptography/KernelKeys.hh"

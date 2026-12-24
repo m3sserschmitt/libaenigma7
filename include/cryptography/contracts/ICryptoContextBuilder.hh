@@ -1,5 +1,5 @@
-#ifndef I_CRYPTO_CONTEXT_BUILDER
-#define I_CRYPTO_CONTEXT_BUILDER
+#ifndef I_CRYPTO_CONTEXT_BUILDER_HH
+#define I_CRYPTO_CONTEXT_BUILDER_HH
 
 #include "cryptography/CryptoContext.hh"
 

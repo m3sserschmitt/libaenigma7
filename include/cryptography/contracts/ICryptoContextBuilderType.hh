@@ -1,8 +1,8 @@
-#ifndef I_CRYPTO_CONTEXT_BUILDER_TYPE
-#define I_CRYPTO_CONTEXT_BUILDER_TYPE
+#ifndef I_CRYPTO_CONTEXT_BUILDER_TYPE_HH
+#define I_CRYPTO_CONTEXT_BUILDER_TYPE_HH
 
 #include "ICryptoContextBuilderRsaOperation.hh"
-#include "ICryptoContextBuilderaAesOperation.hh"
+#include "ICryptoContextBuilderAesOperation.hh"
 
 class ICryptoContextBuilderType
 {
