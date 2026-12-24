@@ -492,15 +492,14 @@ extern "C" void FreeOnion(const unsigned char *onion)
 // a failure instead of wrapping around (which also avoids signed overflow, undefined behaviour). No
 // operation accepts more than INT_MAX bytes (see CryptoContext::setInput), so neither do they.
 
-extern "C" unsigned int GetAesGcmCiphertextSize(unsigned int plaintext)
+extern "C" int GetAesGcmCiphertextSize(unsigned int plaintext)
 {
-    // unsigned result: 0 is the failure value, since no ciphertext is shorter than IV + tag
     if (plaintext > (unsigned int)INT_MAX - IV_SIZE - TAG_SIZE)
     {
-        return 0;
+        return -1;
     }
 
-    return plaintext + IV_SIZE + TAG_SIZE;
+    return (int)plaintext + IV_SIZE + TAG_SIZE;
 }
 
 extern "C" int GetAesGcmPlaintextSize(unsigned int ciphertext)

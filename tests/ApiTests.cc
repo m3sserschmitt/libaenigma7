@@ -37,7 +37,7 @@ TEST_CASE(SignedDataSize)
 
 TEST_CASE(AesGcmSizes)
 {
-    CHECK(GetAesGcmCiphertextSize(plaintextLen) == (unsigned int)symmetricCipherLen);
+    CHECK(GetAesGcmCiphertextSize(plaintextLen) == (int)symmetricCipherLen);
     CHECK(GetAesGcmCiphertextSize(0) == IV_SIZE + TAG_SIZE);
     CHECK(GetAesGcmPlaintextSize(symmetricCipherLen) == plaintextLen);
     CHECK(GetAesGcmPlaintextSize(IV_SIZE + TAG_SIZE) == 0);
@@ -57,10 +57,10 @@ TEST_CASE(SizeHelpersRejectOverflow)
     const unsigned int overhead = IV_SIZE + TAG_SIZE;
     const unsigned int keySize = (unsigned int)GetPKeySize(publicKey);
 
-    CHECK(GetAesGcmCiphertextSize(INT_MAX - overhead) == (unsigned int)INT_MAX);
-    CHECK(GetAesGcmCiphertextSize(INT_MAX - overhead + 1) == 0);
-    CHECK(GetAesGcmCiphertextSize(UINT_MAX - 10) == 0);
-    CHECK(GetAesGcmCiphertextSize(UINT_MAX) == 0);
+    CHECK(GetAesGcmCiphertextSize(INT_MAX - overhead) == INT_MAX);
+    CHECK(GetAesGcmCiphertextSize(INT_MAX - overhead + 1) == -1);
+    CHECK(GetAesGcmCiphertextSize(UINT_MAX - 10) == -1);
+    CHECK(GetAesGcmCiphertextSize(UINT_MAX) == -1);
 
     CHECK(GetAesGcmPlaintextSize(INT_MAX) == INT_MAX - (int)overhead);
     CHECK(GetAesGcmPlaintextSize((unsigned int)INT_MAX + 1) == -1);
@@ -103,7 +103,7 @@ TEST_CASE(ConstantGetters)
 // the getters describe the formats the library actually produces
 TEST_CASE(ConstantGettersMatchOutputLayouts)
 {
-    CHECK(GetAesGcmCiphertextSize(0) == (unsigned int)(GetAesGcmIvSize() + GetAesGcmTagSize()));
+    CHECK(GetAesGcmCiphertextSize(0) == GetAesGcmIvSize() + GetAesGcmTagSize());
     CHECK(GetEnvelopeSize(0, publicKey) == GetPKeySize(publicKey) + GetAesGcmIvSize() + GetAesGcmTagSize());
 
     const char *keys[] = {publicKey};
