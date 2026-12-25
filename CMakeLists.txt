@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.0)
-project(libaenigma VERSION 7.1.2)
+project(libaenigma VERSION 7.1.3)
 
 option(AENIGMA_ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(AENIGMA_ENABLE_TSAN "Build with ThreadSanitizer (cannot be combined with AENIGMA_ENABLE_SANITIZERS)" OFF)
