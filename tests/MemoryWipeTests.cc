@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #include "TestFramework.hh"
 #include "TestUtils.hh"
 #include "TestData.hh"
@@ -186,14 +189,15 @@ TEST_CASE(OnionRoundTripWipesPayload)
         CryptoContext *outer = CreateAsymmetricDecryptionContext(privateKey2, privateKeyPassphrase);
         CryptoContext *inner = CreateAsymmetricDecryptionContext(privateKey, privateKeyPassphrase);
         int len = 0;
-        const unsigned char *layer = sealed ? UnsealOnion(outer, sealed, len) : nullptr;
-        const unsigned char *core = layer ? UnsealOnion(inner, layer + ADDRESS_SIZE, len) : nullptr;
+        const unsigned char *layer = sealed ? UnsealOnionEx(outer, sealed, onionLength, len) : nullptr;
+        int innerLength = len - ADDRESS_SIZE;
+        const unsigned char *core = layer ? UnsealOnionEx(inner, layer + ADDRESS_SIZE, innerLength, len) : nullptr;
         roundTrip = core and len == (int)(ADDRESS_SIZE + SecretLen) and
                     memcmp(core + ADDRESS_SIZE, Secret(), SecretLen) == 0;
 
         FreeContext(outer);
         FreeContext(inner);
-        delete[] sealed; // ciphertext only
+        FreeOnion(sealed); // ciphertext only
     });
 
     CHECK(roundTrip);
@@ -207,5 +211,23 @@ TEST_CASE(PassphraseCopyIsWiped)
         FreeContext(CreateSignatureContextFromFile(privateKeyFile, privateKeyPassphrase));
     });
 
+    CHECK(unwiped == 0);
+}
+
+TEST_CASE(FailedOnionSealWipesPayload)
+{
+    // an EC key passes SealOnion's size check, so the payload is copied into the layer buffer, but
+    // sealing then fails: the buffer is released holding the plaintext unless it is wiped
+    bool failed = false;
+    size_t unwiped = UnwipedCopies(SecretTail(), SecretTailLen, [&] {
+        const char *keys[] = {ecPublicKey};
+        const char *addresses[] = {address};
+        int onionLength = 0;
+        const unsigned char *sealed = SealOnion(Secret(), SecretLen, keys, addresses, 1, onionLength);
+        failed = sealed == nullptr and onionLength == -1;
+        FreeOnion(sealed);
+    });
+
+    CHECK(failed);
     CHECK(unwiped == 0);
 }

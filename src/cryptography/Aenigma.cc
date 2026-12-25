@@ -1,6 +1,10 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #include "cryptography/Aenigma.hh"
 #include "cryptography/PublicKey.hh"
 #include "cryptography/CryptoContextBuilder.hh"
+#include "cryptography/SecureMemory.hh"
 #include <climits>
 #include <memory>
 #include <openssl/crypto.h>
@@ -49,10 +53,10 @@ static bool Sha256HexToBytes(const char *sha256Hex, unsigned char *out)
     return true;
 }
 
-// big-endian, ONION_LENGTH_BYTES bytes; callers keep size within MAX_ONION_ENVELOPE_SIZE
+// big-endian, ONION_HEADER_SIZE bytes; callers keep size within MAX_ONION_ENVELOPE_SIZE
 static void EncodeOnionSize(unsigned int size, unsigned char *out)
 {
-    for (int i = ONION_LENGTH_BYTES - 1; i >= 0; i--)
+    for (int i = ONION_HEADER_SIZE - 1; i >= 0; i--)
     {
         out[i] = (unsigned char)(size & 0xFF);
         size >>= 8;
@@ -75,7 +79,7 @@ static int GetOnionSize(unsigned int plaintextLen, const char *key)
         return -1;
     }
 
-    return envelopeSize + ONION_LENGTH_BYTES;
+    return envelopeSize + ONION_HEADER_SIZE;
 }
 
 static bool Seal(const unsigned char *in, unsigned int inLen, const char *key, const char *address, unsigned char *out, int &outLen)
@@ -108,8 +112,8 @@ static bool Seal(const unsigned char *in, unsigned int inLen, const char *key, c
         return false;
     }
 
-    outLen = (int)result->getDataSize() + ONION_LENGTH_BYTES;
-    memcpy(out + ONION_LENGTH_BYTES, result->getData(), result->getDataSize());
+    outLen = (int)result->getDataSize() + ONION_HEADER_SIZE;
+    memcpy(out + ONION_HEADER_SIZE, result->getData(), result->getDataSize());
     EncodeOnionSize(result->getDataSize(), out);
 
     FreeContext(ctx);
@@ -127,6 +131,11 @@ extern "C" bool SetMasterPassphraseName(const char *name)
     }
 
     return PrivateKey::setMasterPassphraseName(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
+}
+
+extern "C" int GetMasterPassphraseName(char *name, unsigned int capacity)
+{
+    return PrivateKey::getMasterPassphraseName(name, capacity);
 }
 
 extern "C" int SearchPersistentMasterPassphrase()
@@ -162,6 +171,68 @@ extern "C" int CreatePersistentMasterPassphrase(const char *passphrase)
 extern "C" bool RemoveMasterPassphrase()
 {
     return PrivateKey::removeMasterPassphrase();
+}
+
+extern "C" int SearchNamedMasterPassphrase(const char *name)
+{
+    if (not name)
+    {
+        return -1;
+    }
+
+    return PrivateKey::searchNamedMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
+}
+
+extern "C" int SearchNamedPersistentMasterPassphrase(const char *name)
+{
+    if (not name)
+    {
+        return -1;
+    }
+
+    return PrivateKey::searchNamedPersistentMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
+}
+
+extern "C" bool RemoveNamedMasterPassphrase(const char *name)
+{
+    return name and PrivateKey::removeNamedMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
+}
+
+extern "C" bool RemoveNamedPersistentMasterPassphrase(const char *name)
+{
+    return name and PrivateKey::removeNamedPersistentMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1));
+}
+
+extern "C" int CreateNamedMasterPassphrase(const char *name, const char *passphrase)
+{
+    if (not name or not passphrase)
+    {
+        return -1;
+    }
+
+    return PrivateKey::createNamedMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1),
+                                                   passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE + 1));
+}
+
+extern "C" int CreateNamedPersistentMasterPassphrase(const char *name, const char *passphrase)
+{
+    if (not name or not passphrase)
+    {
+        return -1;
+    }
+
+    return PrivateKey::createNamedPersistentMasterPassphrase(name, strnlen(name, MASTER_PASSPHRASE_MAX_NAME_SIZE + 1),
+                                                             passphrase, strnlen(passphrase, MAX_KERNEL_KEY_SIZE + 1));
+}
+
+extern "C" int GetMasterPassphraseMaxNameSize()
+{
+    return MASTER_PASSPHRASE_MAX_NAME_SIZE;
+}
+
+extern "C" const char *GetMasterPassphraseDefaultName()
+{
+    return MASTER_PASSPHRASE_DEFAULT_NAME;
 }
 #endif
 
@@ -283,6 +354,13 @@ extern "C" const unsigned char *Run(CryptoContext *ctx, const unsigned char *in,
 
 extern "C" bool RunVerification(CryptoContext *ctx, const unsigned char *in, unsigned int inLen)
 {
+    // any other context also runs on the input and succeeds (an encryption context encrypts it), which
+    // would read as a valid signature: refuse it before running, so its last output stays valid
+    if (not ctx or ctx->getOperation() != CryptoOperation::Verification)
+    {
+        return false;
+    }
+
     const EncrypterData *plaintext = RunEx(ctx, in, inLen);
 
     return plaintext != nullptr and not plaintext->isError();
@@ -297,7 +375,7 @@ extern "C" unsigned int DecodeOnionSize(const unsigned char *onion)
 
     // big-endian, the inverse of EncodeOnionSize; integer shifts, no floating point
     unsigned int size = 0;
-    for (int i = 0; i < ONION_LENGTH_BYTES; i++)
+    for (int i = 0; i < ONION_HEADER_SIZE; i++)
     {
         size = (size << 8) | onion[i];
     }
@@ -305,19 +383,64 @@ extern "C" unsigned int DecodeOnionSize(const unsigned char *onion)
     return size;
 }
 
+// Only a private-key decryption context can remove a layer. Any other context also runs on the
+// envelope and may succeed (an encryption context encrypts it), and its output would be taken for
+// the next address and inner layer: refuse it before running, so its last output stays valid.
+static bool IsUnsealingContext(const CryptoContext *ctx)
+{
+    return ctx and ctx->getOperation() == CryptoOperation::Unsealing;
+}
+
 extern "C" const unsigned char *UnsealOnion(CryptoContext *ctx, const unsigned char *onion, int &plaintextLen)
 {
     plaintextLen = -1;
-    if (not onion or not ctx)
+    if (not onion or not IsUnsealingContext(ctx))
     {
         return nullptr;
     }
 
-    const unsigned char *ciphertext = onion + ONION_LENGTH_BYTES;
+    const unsigned char *ciphertext = onion + ONION_HEADER_SIZE;
     unsigned int cipherLen = DecodeOnionSize(onion);
 
     return Run(ctx, ciphertext, cipherLen, plaintextLen);
 }
+
+extern "C" const unsigned char *UnsealOnionEx(CryptoContext *ctx, const unsigned char *onion, unsigned int onionLen, int &plaintextLen)
+{
+    plaintextLen = -1;
+    if (not onion or not IsUnsealingContext(ctx) or onionLen < ONION_HEADER_SIZE)
+    {
+        return nullptr;
+    }
+
+    // the header is untrusted input: the envelope it announces must fill the onion exactly. Shorter
+    // (truncated or forged header) would be read past the buffer; longer means a framing error
+    // (e.g. onions concatenated) or bytes not covered by authentication.
+    unsigned int cipherLen = DecodeOnionSize(onion);
+    if (cipherLen != onionLen - ONION_HEADER_SIZE)
+    {
+        return nullptr;
+    }
+
+    return Run(ctx, onion + ONION_HEADER_SIZE, cipherLen, plaintextLen);
+}
+
+// Owns a layer buffer while it is being sealed: Seal copies the payload in before encrypting it, so a
+// layer released on failure (or by an exception) may still hold plaintext and is wiped first.
+struct WipingDelete
+{
+    size_t size;
+    void operator()(unsigned char *buffer) const
+    {
+        if (buffer)
+        {
+            SecureWipe(buffer, size);
+        }
+        delete[] buffer;
+    }
+};
+
+typedef std::unique_ptr<unsigned char[], WipingDelete> LayerBuffer;
 
 extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsigned int plaintextLen, const char **keys, const char **addresses, unsigned int count, int &outLen)
 {
@@ -330,8 +453,8 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
 
     try
     {
-        // the latest sealed layer; it is the input of the next one and is freed on any failure
-        std::unique_ptr<unsigned char[]> sealed;
+        // the latest sealed layer; it is the input of the next one and is wiped and freed on any failure
+        LayerBuffer sealed(nullptr, WipingDelete{0});
 
         for (unsigned int i = 0; i < count; i++)
         {
@@ -343,7 +466,7 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
                 return nullptr;
             }
 
-            std::unique_ptr<unsigned char[]> layer(new unsigned char[onionSize]);
+            LayerBuffer layer(new unsigned char[onionSize], WipingDelete{(size_t)onionSize});
 
             if (not Seal(plaintext, plaintextLen, keys[i], addresses[i], layer.get(), outLen) or outLen < 0)
             {
@@ -356,7 +479,8 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
             plaintextLen = outLen;
         }
 
-        // allocated with new[]: the caller releases it with delete[]
+        // allocated with new[] and handed over without wiping: the caller releases it with FreeOnion
+        // (or delete[])
         return sealed.release();
     }
     catch (...)
@@ -366,13 +490,33 @@ extern "C" const unsigned char *SealOnion(const unsigned char *plaintext, unsign
     }
 }
 
-extern "C" unsigned int GetAesGcmCiphertextSize(unsigned int plaintext)
+extern "C" void FreeOnion(const unsigned char *onion)
 {
-    return plaintext + IV_SIZE + TAG_SIZE;
+    // ciphertext only (the sealed payload and addresses are encrypted), so it is not wiped
+    delete[] onion;
+}
+
+// The size helpers are used to check untrusted lengths, so a result that does not fit is reported as
+// a failure instead of wrapping around (which also avoids signed overflow, undefined behaviour). No
+// operation accepts more than INT_MAX bytes (see CryptoContext::setInput), so neither do they.
+
+extern "C" int GetAesGcmCiphertextSize(unsigned int plaintext)
+{
+    if (plaintext > (unsigned int)INT_MAX - IV_SIZE - TAG_SIZE)
+    {
+        return -1;
+    }
+
+    return (int)plaintext + IV_SIZE + TAG_SIZE;
 }
 
 extern "C" int GetAesGcmPlaintextSize(unsigned int ciphertext)
 {
+    if (ciphertext > INT_MAX)
+    {
+        return -1;
+    }
+
     return (int)ciphertext - TAG_SIZE - IV_SIZE;
 }
 
@@ -392,19 +536,37 @@ extern "C" int GetPKeySize(const char *publicKey)
 extern "C" int GetEnvelopeSize(unsigned int plaintextLen, const char *publicKey)
 {
     int pKeySize = GetPKeySize(publicKey);
-    return pKeySize < 0 ? -1 : pKeySize + IV_SIZE + TAG_SIZE + (int)plaintextLen;
+
+    if (pKeySize < 0 or plaintextLen > (unsigned int)(INT_MAX - pKeySize - IV_SIZE - TAG_SIZE))
+    {
+        return -1;
+    }
+
+    return pKeySize + IV_SIZE + TAG_SIZE + (int)plaintextLen;
 }
 
 extern "C" int GetOpenEnvelopeSize(unsigned int envelopeSize, const char *publicKey)
 {
     int pKeySize = GetPKeySize(publicKey);
-    return pKeySize < 0 ? -1 : (int)envelopeSize - pKeySize - IV_SIZE - TAG_SIZE;
+
+    if (pKeySize < 0 or envelopeSize > INT_MAX)
+    {
+        return -1;
+    }
+
+    return (int)envelopeSize - pKeySize - IV_SIZE - TAG_SIZE;
 }
 
 extern "C" int GetSignedDataSize(unsigned int dataSize, const char *publicKey)
 {
     int pKeySize = GetPKeySize(publicKey);
-    return pKeySize < 0 ? -1 : pKeySize + (int)dataSize;
+
+    if (pKeySize < 0 or dataSize > (unsigned int)(INT_MAX - pKeySize))
+    {
+        return -1;
+    }
+
+    return pKeySize + (int)dataSize;
 }
 
 extern "C" int GetAddressSize()
@@ -412,8 +574,43 @@ extern "C" int GetAddressSize()
     return ADDRESS_SIZE;
 }
 
+extern "C" int GetSymmetricKeySize()
+{
+    return SYMMETRIC_KEY_SIZE;
+}
+
+extern "C" int GetAesGcmIvSize()
+{
+    return IV_SIZE;
+}
+
+extern "C" int GetAesGcmTagSize()
+{
+    return TAG_SIZE;
+}
+
+extern "C" int GetOnionHeaderSize()
+{
+    return ONION_HEADER_SIZE;
+}
+
+extern "C" int GetMaxOnionEnvelopeSize()
+{
+    return MAX_ONION_ENVELOPE_SIZE;
+}
+
 extern "C" const char *GetOpenSslVersion()
 {
     // the libcrypto loaded at run time, which can differ from the headers the library was built with
     return OpenSSL_version(OPENSSL_VERSION);
+}
+
+// set by CMakeLists.txt from project(VERSION); a build without it must not report a made-up version
+#ifndef LIBAENIGMA_VERSION
+#error "LIBAENIGMA_VERSION is not defined: build the library with its CMakeLists.txt"
+#endif
+
+extern "C" const char *GetLibraryVersion()
+{
+    return LIBAENIGMA_VERSION;
 }

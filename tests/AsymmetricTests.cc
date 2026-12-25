@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #include "TestFramework.hh"
 #include "TestUtils.hh"
 #include "TestData.hh"
@@ -139,7 +142,7 @@ TEST_CASE(AsymmetricDecryptionWithOtherKeyFails)
 
 TEST_CASE(AsymmetricDecryptionFromMissingFileFails)
 {
-    ContextPtr ctx(CreateAsymmetricDecryptionContextFromFile(AENIGMA_TEST_DATA_DIR "/does-not-exist.pem", privateKeyPassphrase));
+    ContextPtr ctx(CreateAsymmetricDecryptionContextFromFile(LIBAENIGMA_TEST_DATA_DIR "/does-not-exist.pem", privateKeyPassphrase));
 
     int outLen = 0;
     CHECK(!Run(ctx.get(), asymmetricCiphertext, asymmetricCipherLen, outLen));

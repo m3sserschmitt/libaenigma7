@@ -1,5 +1,8 @@
-#ifndef I_CRYPTO_CONTEXT_BUILDER_KEY_DATA
-#define I_CRYPTO_CONTEXT_BUILDER_KEY_DATA
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
+#ifndef I_CRYPTO_CONTEXT_BUILDER_KEY_DATA_HH
+#define I_CRYPTO_CONTEXT_BUILDER_KEY_DATA_HH
 
 #include "ICryptoContextBuilder.hh"
 

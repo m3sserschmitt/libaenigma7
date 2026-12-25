@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #include "TestFramework.hh"
 #include "TestUtils.hh"
 #include "TestData.hh"
@@ -11,7 +14,7 @@
 
 // Many threads use the library at the same time, each with its own keys, its own contexts and its
 // own master passphrase (in its own thread keyring); every result is checked. Run it under
-// ThreadSanitizer (AENIGMA_ENABLE_TSAN) to also catch data races that happen not to corrupt results.
+// ThreadSanitizer (LIBAENIGMA_ENABLE_TSAN) to also catch data races that happen not to corrupt results.
 
 static const int ThreadCount = 8;
 static const int Iterations = 20;
@@ -108,7 +111,7 @@ namespace
             int onionLen = 0;
             OnionPtr onion(SealOnion(plaintext.data(), (unsigned int)plaintext.size(), onionKeys, onionAddresses, 1, onionLen));
             int unsealedLen = 0;
-            const unsigned char *unsealed = onion ? UnsealOnion(asymmetricDec.get(), onion.get(), unsealedLen) : nullptr;
+            const unsigned char *unsealed = onion ? UnsealOnionEx(asymmetricDec.get(), onion.get(), onionLen, unsealedLen) : nullptr;
             if (not unsealed or unsealedLen != (int)(ADDRESS_SIZE + plaintext.size()) or
                 memcmp(unsealed + ADDRESS_SIZE, plaintext.data(), plaintext.size()) != 0)
             {

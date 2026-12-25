@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #ifndef CRYPTO_CONTEXT_BUILDER_HH
 #define CRYPTO_CONTEXT_BUILDER_HH
 
@@ -47,13 +50,13 @@ private:
         // Creates key, cipher and machine and hands them to a new CryptoContext. Each part is owned
         // by a unique_ptr until the context takes it over, so an allocation failure leaks nothing.
         template <typename KeyType, typename CipherType, typename MachineType>
-        void assemble()
+        void assemble(CryptoOperation operation)
         {
             std::unique_ptr<Key> newKey(new KeyType());
             std::unique_ptr<EvpContext> cipher(new CipherType(newKey.get()));
             std::unique_ptr<CryptoMachine> machine(new MachineType(cipher.get()));
 
-            this->ctx = new CryptoContext(newKey.get(), cipher.get(), machine.get());
+            this->ctx = new CryptoContext(newKey.get(), cipher.get(), machine.get(), operation);
 
             this->key = newKey.release();
             cipher.release();
@@ -119,7 +122,7 @@ private:
             {
                 return this;
             }
-            this->assemble<SymmetricKey, SymmetricEvpCipherContext, EncryptionMachine>();
+            this->assemble<SymmetricKey, SymmetricEvpCipherContext, EncryptionMachine>(CryptoOperation::SymmetricEncryption);
             return this;
         }
 
@@ -129,7 +132,7 @@ private:
             {
                 return this;
             }
-            this->assemble<SymmetricKey, SymmetricEvpCipherContext, DecryptionMachine>();
+            this->assemble<SymmetricKey, SymmetricEvpCipherContext, DecryptionMachine>(CryptoOperation::SymmetricDecryption);
             return this;
         }
 
@@ -139,7 +142,7 @@ private:
             {
                 return this;
             }
-            this->assemble<PrivateKey, EvpMdContext, EncryptionMachine>();
+            this->assemble<PrivateKey, EvpMdContext, EncryptionMachine>(CryptoOperation::Signature);
             return this;
         }
 
@@ -149,7 +152,7 @@ private:
             {
                 return this;
             }
-            this->assemble<PublicKey, EvpMdContext, DecryptionMachine>();
+            this->assemble<PublicKey, EvpMdContext, DecryptionMachine>(CryptoOperation::Verification);
             return this;
         }
 
@@ -159,7 +162,7 @@ private:
             {
                 return this;
             }
-            this->assemble<PublicKey, AsymmetricEvpCipherContext, EncryptionMachine>();
+            this->assemble<PublicKey, AsymmetricEvpCipherContext, EncryptionMachine>(CryptoOperation::Sealing);
             return this;
         }
 
@@ -169,7 +172,7 @@ private:
             {
                 return this;
             }
-            this->assemble<PrivateKey, AsymmetricEvpCipherContext, DecryptionMachine>();
+            this->assemble<PrivateKey, AsymmetricEvpCipherContext, DecryptionMachine>(CryptoOperation::Unsealing);
             return this;
         }
 

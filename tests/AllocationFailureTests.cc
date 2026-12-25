@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #include "TestFramework.hh"
 #include "TestUtils.hh"
 #include "TestData.hh"
@@ -11,7 +14,7 @@
 // turn (see InstrumentedAllocator.hh) and checks that:
 //   - no exception escapes the C API (std::bad_alloc through extern "C" is undefined behaviour),
 //   - the operation reports its documented failure value instead of a partial result,
-//   - nothing leaks (LeakSanitizer, in the AENIGMA_ENABLE_SANITIZERS build),
+//   - nothing leaks (LeakSanitizer, in the LIBAENIGMA_ENABLE_SANITIZERS build),
 //   - the context keeps working once allocations succeed again.
 // OpenSSL allocates with malloc and reports failures through return codes, so it is not affected.
 
@@ -168,7 +171,7 @@ TEST_CASE(AllocationFailureInOnionOperations)
         int onionLength = 0;
         const unsigned char *sealed = SealOnion(plaintext, plaintextLen, keys, addresses, 2, onionLength);
         Outcome outcome = RunOutcome(sealed, onionLength, nullptr, 652);
-        delete[] sealed;
+        FreeOnion(sealed);
         return outcome;
     });
 
@@ -177,7 +180,7 @@ TEST_CASE(AllocationFailureInOnionOperations)
 
     ForEachAllocationFailure([&] {
         int len = 0;
-        const unsigned char *opened = UnsealOnion(ctx.get(), onion, len);
+        const unsigned char *opened = UnsealOnionEx(ctx.get(), onion, onionLen, len);
         Outcome outcome = RunOutcome(opened, len, nullptr, ADDRESS_SIZE + plaintextLen);
         if (outcome == Outcome::Succeeded and memcmp(opened + ADDRESS_SIZE, plaintext, plaintextLen) != 0)
         {

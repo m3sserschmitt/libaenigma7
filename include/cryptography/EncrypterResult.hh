@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #ifndef ENCRYPTER_RESULT_HH
 #define ENCRYPTER_RESULT_HH
 

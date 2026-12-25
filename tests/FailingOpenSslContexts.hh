@@ -1,5 +1,8 @@
-#ifndef AENIGMA_TEST_FAILING_OPENSSL_CONTEXTS_HH
-#define AENIGMA_TEST_FAILING_OPENSSL_CONTEXTS_HH
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
+#ifndef FAILING_OPENSSL_CONTEXTS_HH
+#define FAILING_OPENSSL_CONTEXTS_HH
 
 // The aenigma_alloc_test executable defines EVP_CIPHER_CTX_new and EVP_MD_CTX_new (see
 // FailingOpenSslContexts.cc). Through symbol interposition libaenigma calls these instead of

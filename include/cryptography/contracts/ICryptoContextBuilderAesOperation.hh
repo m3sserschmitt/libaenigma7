@@ -1,5 +1,8 @@
-#ifndef I_CRYPTO_CONTEXT_BUILDER_AES_OPERATION
-#define I_CRYPTO_CONTEXT_BUILDER_AES_OPERATION
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
+#ifndef I_CRYPTO_CONTEXT_BUILDER_AES_OPERATION_HH
+#define I_CRYPTO_CONTEXT_BUILDER_AES_OPERATION_HH
 
 #include "ICryptoContextBuilderKeyData.hh"
 

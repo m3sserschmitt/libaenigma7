@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #include "TestFramework.hh"
 #include "TestUtils.hh"
 #include "TestData.hh"
@@ -14,7 +17,7 @@ TEST_CASE(SymmetricEncryptionOutputSize)
         Bytes out;
         CHECK(RunCopy(ctx.get(), plaintext, plaintextLen, out));
         CHECK((int)out.size() == symmetricCipherLen);
-        CHECK(out.size() == GetAesGcmCiphertextSize(plaintextLen));
+        CHECK((int)out.size() == GetAesGcmCiphertextSize(plaintextLen));
     }
 }
 
@@ -42,7 +45,7 @@ TEST_CASE(SymmetricRoundTrip)
     {
         Bytes message = Pattern(len), ciphertext, decrypted;
         CHECK(RunCopy(enc.get(), message, ciphertext));
-        CHECK(ciphertext.size() == GetAesGcmCiphertextSize(len));
+        CHECK((int)ciphertext.size() == GetAesGcmCiphertextSize(len));
         CHECK(RunCopy(dec.get(), ciphertext, decrypted));
         CHECK(decrypted == message);
     }
@@ -135,7 +138,7 @@ TEST_CASE(SymmetricEncryptionAndDecryptionContextsAreNotInterchangeable)
     // feeding ciphertext into an encryption context just encrypts it again
     Bytes out;
     CHECK(RunCopy(enc.get(), symmetricCiphertext, symmetricCipherLen, out));
-    CHECK(out.size() == GetAesGcmCiphertextSize(symmetricCipherLen));
+    CHECK((int)out.size() == GetAesGcmCiphertextSize(symmetricCipherLen));
 }
 
 TEST_CASE(SymmetricDecryptionRejectsInputShorterThanIVAndTag)

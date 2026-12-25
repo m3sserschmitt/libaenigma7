@@ -1,5 +1,8 @@
-#ifndef AENIGMA_TEST_UTILS_HH
-#define AENIGMA_TEST_UTILS_HH
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
+#ifndef TEST_UTILS_HH
+#define TEST_UTILS_HH
 
 #include "cryptography/Aenigma.hh"
 
@@ -20,10 +23,10 @@ struct ContextDeleter
 
 typedef std::unique_ptr<CryptoContext, ContextDeleter> ContextPtr;
 
-// SealOnion returns a buffer allocated with new[] that the caller must delete[].
+// SealOnion returns a buffer the caller releases with FreeOnion.
 struct OnionDeleter
 {
-    void operator()(const unsigned char *onion) const { delete[] onion; }
+    void operator()(const unsigned char *onion) const { FreeOnion(onion); }
 };
 
 typedef std::unique_ptr<const unsigned char, OnionDeleter> OnionPtr;

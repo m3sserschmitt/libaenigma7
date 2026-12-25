@@ -1,25 +1,28 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 cmake_minimum_required(VERSION 3.22.0)
-project(libaenigma VERSION 7.1.3)
+project(libaenigma VERSION 7.2.0)
 
-option(AENIGMA_ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-option(AENIGMA_ENABLE_TSAN "Build with ThreadSanitizer (cannot be combined with AENIGMA_ENABLE_SANITIZERS)" OFF)
+option(LIBAENIGMA_ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(LIBAENIGMA_ENABLE_TSAN "Build with ThreadSanitizer (cannot be combined with LIBAENIGMA_ENABLE_SANITIZERS)" OFF)
 
-if(AENIGMA_ENABLE_SANITIZERS AND AENIGMA_ENABLE_TSAN)
-    message(FATAL_ERROR "AENIGMA_ENABLE_SANITIZERS and AENIGMA_ENABLE_TSAN cannot be combined: use separate build directories")
+if(LIBAENIGMA_ENABLE_SANITIZERS AND LIBAENIGMA_ENABLE_TSAN)
+    message(FATAL_ERROR "LIBAENIGMA_ENABLE_SANITIZERS and LIBAENIGMA_ENABLE_TSAN cannot be combined: use separate build directories")
 endif()
 
-if(AENIGMA_ENABLE_SANITIZERS)
+if(LIBAENIGMA_ENABLE_SANITIZERS)
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
 endif()
 
-if(AENIGMA_ENABLE_TSAN)
+if(LIBAENIGMA_ENABLE_TSAN)
     add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
     add_link_options(-fsanitize=thread)
 endif()
 
 # compiler warnings for every target built here (GCC and Clang, including the Android NDK)
-set(AENIGMA_WARNING_FLAGS $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra>)
+set(LIBAENIGMA_WARNING_FLAGS $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra>)
 
 add_library(aenigma SHARED 
 ./src/cryptography/AsymmetricKey.cc
@@ -37,9 +40,11 @@ add_library(aenigma SHARED
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 set_target_properties(aenigma PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
-target_compile_options(aenigma PRIVATE ${AENIGMA_WARNING_FLAGS})
+target_compile_options(aenigma PRIVATE ${LIBAENIGMA_WARNING_FLAGS})
 # PUBLIC: the headers in include/ are C++17 too, so anything that links the library builds as C++17
 target_compile_features(aenigma PUBLIC cxx_std_17)
+# the version GetLibraryVersion returns: the one in project() above, as in the library's file name
+target_compile_definitions(aenigma PRIVATE LIBAENIGMA_VERSION="${PROJECT_VERSION}")
 
 if(ANDROID)
     include_directories(${OPENSSL_ROOT_DIR}/include)
@@ -61,8 +66,9 @@ else ()
     ./src/cryptography/Aenigma.cc
     ./src/cryptography/SecureMemory.cc
     )
-    target_compile_options(aenigma7 PRIVATE ${AENIGMA_WARNING_FLAGS})
+    target_compile_options(aenigma7 PRIVATE ${LIBAENIGMA_WARNING_FLAGS})
     target_compile_features(aenigma7 PUBLIC cxx_std_17)
+    target_compile_definitions(aenigma7 PRIVATE LIBAENIGMA_VERSION="${PROJECT_VERSION}")
 
     # OpenSSL 3 is required (EVP API as used here, and the README); set OPENSSL_ROOT_DIR to pick a
     # specific installation. Fails at configure time, with a clear message, when it is missing.
@@ -91,10 +97,11 @@ else ()
     ./tests/OnionTests.cc
     ./tests/MasterPassphraseTests.cc
     ./tests/ConcurrencyTests.cc
+    ./tests/KernelKeysTests.cc
     )
     set_target_properties(aenigma_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
-    target_compile_options(aenigma_test PRIVATE ${AENIGMA_WARNING_FLAGS})
-    target_compile_definitions(aenigma_test PRIVATE AENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_compile_options(aenigma_test PRIVATE ${LIBAENIGMA_WARNING_FLAGS})
+    target_compile_definitions(aenigma_test PRIVATE LIBAENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests" LIBAENIGMA_TEST_EXPECTED_VERSION="${PROJECT_VERSION}")
     target_include_directories(aenigma_test PRIVATE ${KEYUTILS_INCLUDE_DIR})
     # OpenSSL is linked directly so tests can control it (e.g. make RAND_bytes fail)
     target_link_libraries(aenigma_test aenigma OpenSSL::Crypto Threads::Threads)
@@ -110,8 +117,8 @@ else ()
     ./tests/MemoryWipeTests.cc
     )
     set_target_properties(aenigma_alloc_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
-    target_compile_options(aenigma_alloc_test PRIVATE ${AENIGMA_WARNING_FLAGS})
-    target_compile_definitions(aenigma_alloc_test PRIVATE AENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_compile_options(aenigma_alloc_test PRIVATE ${LIBAENIGMA_WARNING_FLAGS})
+    target_compile_definitions(aenigma_alloc_test PRIVATE LIBAENIGMA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(aenigma_alloc_test aenigma OpenSSL::Crypto ${CMAKE_DL_LIBS})
 
     enable_testing()

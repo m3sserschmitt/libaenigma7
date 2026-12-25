@@ -1,5 +1,8 @@
-#ifndef ASYMMETRIC_CIPHER_HH
-#define ASYMMETRIC_CIPHER_HH
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
+#ifndef ASYMMETRIC_EVP_CIPHER_CONTEXT_HH
+#define ASYMMETRIC_EVP_CIPHER_CONTEXT_HH
 
 #include "EvpCipherContext.hh"
 

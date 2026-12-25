@@ -1,7 +1,11 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
 #include "TestFramework.hh"
 #include "TestUtils.hh"
 #include "TestData.hh"
 
+#include <climits>
 #include <cstring>
 #include <openssl/crypto.h>
 
@@ -36,7 +40,7 @@ TEST_CASE(SignedDataSize)
 
 TEST_CASE(AesGcmSizes)
 {
-    CHECK(GetAesGcmCiphertextSize(plaintextLen) == (unsigned int)symmetricCipherLen);
+    CHECK(GetAesGcmCiphertextSize(plaintextLen) == (int)symmetricCipherLen);
     CHECK(GetAesGcmCiphertextSize(0) == IV_SIZE + TAG_SIZE);
     CHECK(GetAesGcmPlaintextSize(symmetricCipherLen) == plaintextLen);
     CHECK(GetAesGcmPlaintextSize(IV_SIZE + TAG_SIZE) == 0);
@@ -49,6 +53,72 @@ TEST_CASE(AddressSize)
     CHECK(strlen(address) == 2 * (size_t)GetAddressSize());
 }
 
+// The size helpers check untrusted lengths: a result that does not fit an int is a failure, never a
+// wrapped-around small or negative size
+TEST_CASE(SizeHelpersRejectOverflow)
+{
+    const unsigned int overhead = IV_SIZE + TAG_SIZE;
+    const unsigned int keySize = (unsigned int)GetPKeySize(publicKey);
+
+    CHECK(GetAesGcmCiphertextSize(INT_MAX - overhead) == INT_MAX);
+    CHECK(GetAesGcmCiphertextSize(INT_MAX - overhead + 1) == -1);
+    CHECK(GetAesGcmCiphertextSize(UINT_MAX - 10) == -1);
+    CHECK(GetAesGcmCiphertextSize(UINT_MAX) == -1);
+
+    CHECK(GetAesGcmPlaintextSize(INT_MAX) == INT_MAX - (int)overhead);
+    CHECK(GetAesGcmPlaintextSize((unsigned int)INT_MAX + 1) == -1);
+    CHECK(GetAesGcmPlaintextSize(UINT_MAX) == -1);
+
+    CHECK(GetEnvelopeSize(INT_MAX - keySize - overhead, publicKey) == INT_MAX);
+    CHECK(GetEnvelopeSize(INT_MAX - keySize - overhead + 1, publicKey) == -1);
+    CHECK(GetEnvelopeSize(INT_MAX, publicKey) == -1);
+    CHECK(GetEnvelopeSize(UINT_MAX, publicKey) == -1);
+
+    CHECK(GetOpenEnvelopeSize(INT_MAX, publicKey) == INT_MAX - (int)(keySize + overhead));
+    CHECK(GetOpenEnvelopeSize((unsigned int)INT_MAX + 1, publicKey) == -1);
+    CHECK(GetOpenEnvelopeSize(UINT_MAX, publicKey) == -1);
+
+    CHECK(GetSignedDataSize(INT_MAX - keySize, publicKey) == INT_MAX);
+    CHECK(GetSignedDataSize(INT_MAX - keySize + 1, publicKey) == -1);
+    CHECK(GetSignedDataSize(UINT_MAX, publicKey) == -1);
+
+    // too short is still any negative value: callers test < 0
+    CHECK(GetAesGcmPlaintextSize(5) == 5 - (int)overhead);
+    CHECK(GetOpenEnvelopeSize(10, publicKey) < -1);
+}
+
+TEST_CASE(ConstantGetters)
+{
+    CHECK(GetSymmetricKeySize() == SYMMETRIC_KEY_SIZE);
+    CHECK(GetAesGcmIvSize() == IV_SIZE);
+    CHECK(GetAesGcmTagSize() == TAG_SIZE);
+    CHECK(GetOnionHeaderSize() == ONION_HEADER_SIZE);
+    // the name used before 7.2 still compiles, with the same value
+    CHECK(ONION_LENGTH_BYTES == ONION_HEADER_SIZE);
+    CHECK(GetMaxOnionEnvelopeSize() == MAX_ONION_ENVELOPE_SIZE);
+    CHECK(GetMasterPassphraseMaxNameSize() == MASTER_PASSPHRASE_MAX_NAME_SIZE);
+    REQUIRE(GetMasterPassphraseDefaultName());
+    CHECK(strcmp(GetMasterPassphraseDefaultName(), MASTER_PASSPHRASE_DEFAULT_NAME) == 0);
+    REQUIRE(GetKernelKeyType());
+    CHECK(strcmp(GetKernelKeyType(), KERNEL_KEY_TYPE) == 0);
+}
+
+// the getters describe the formats the library actually produces
+TEST_CASE(ConstantGettersMatchOutputLayouts)
+{
+    CHECK(GetAesGcmCiphertextSize(0) == GetAesGcmIvSize() + GetAesGcmTagSize());
+    CHECK(GetEnvelopeSize(0, publicKey) == GetPKeySize(publicKey) + GetAesGcmIvSize() + GetAesGcmTagSize());
+
+    const char *keys[] = {publicKey};
+    const char *addresses[] = {address};
+    int onionLen = -1;
+    const unsigned char *onion = SealOnion((const unsigned char *)plaintext, plaintextLen, keys, addresses, 1, onionLen);
+    REQUIRE(onion);
+    CHECK(onionLen == (int)DecodeOnionSize(onion) + GetOnionHeaderSize());
+    CHECK(DecodeOnionSize(onion) <= (unsigned int)GetMaxOnionEnvelopeSize());
+    FreeOnion(onion);
+}
+
 TEST_CASE(OpenSslVersion)
 {
     const char *version = GetOpenSslVersion();
@@ -56,6 +126,14 @@ TEST_CASE(OpenSslVersion)
     CHECK(strncmp(version, "OpenSSL", 7) == 0);
     // reports the libcrypto actually loaded, not the headers the library was compiled against
     CHECK(strcmp(version, OpenSSL_version(OPENSSL_VERSION)) == 0);
+}
+
+TEST_CASE(LibraryVersion)
+{
+    const char *version = GetLibraryVersion();
+    REQUIRE(version);
+    // the version in CMakeLists.txt, which also names the shared library file
+    CHECK(strcmp(version, LIBAENIGMA_TEST_EXPECTED_VERSION) == 0);
 }
 
 TEST_CASE(NullContextIsRejected)
@@ -84,7 +162,7 @@ TEST_CASE(RunExReportsOutput)
 
 TEST_CASE(ManyContextsCreatedAndFreed)
 {
-    // run under AENIGMA_ENABLE_SANITIZERS to catch leaks in context setup/teardown
+    // run under LIBAENIGMA_ENABLE_SANITIZERS to catch leaks in context setup/teardown
     for (int i = 0; i < 50; i++)
     {
         FreeContext(CreateSymmetricEncryptionContext(symmetricKey));
@@ -120,7 +198,7 @@ TEST_CASE(ContextCreationFailsWithoutPassphraseForEncryptedKey)
 
 TEST_CASE(ContextCreationFailsWithMissingKeyFile)
 {
-    const char *missing = AENIGMA_TEST_DATA_DIR "/does-not-exist.pem";
+    const char *missing = LIBAENIGMA_TEST_DATA_DIR "/does-not-exist.pem";
     CHECK(!ContextPtr(CreateAsymmetricEncryptionContextFromFile(missing)));
     CHECK(!ContextPtr(CreateAsymmetricDecryptionContextFromFile(missing, privateKeyPassphrase)));
     CHECK(!ContextPtr(CreateSignatureContextFromFile(missing, privateKeyPassphrase)));

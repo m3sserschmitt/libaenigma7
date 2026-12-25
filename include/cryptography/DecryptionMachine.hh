@@ -1,5 +1,8 @@
-#ifndef DECRYPTION_RESULT_HH
-#define DECRYPTION_RESULT_HH
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
+#ifndef DECRYPTION_MACHINE_HH
+#define DECRYPTION_MACHINE_HH
 
 #include "CryptoMachine.hh"
 

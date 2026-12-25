@@ -1,5 +1,8 @@
-#ifndef AENIGMA_TEST_INSTRUMENTED_ALLOCATOR_HH
-#define AENIGMA_TEST_INSTRUMENTED_ALLOCATOR_HH
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
+#ifndef INSTRUMENTED_ALLOCATOR_HH
+#define INSTRUMENTED_ALLOCATOR_HH
 
 // The aenigma_alloc_test executable replaces the global C++ allocation functions (see
 // InstrumentedAllocator.cc). Through symbol interposition this also covers every new/delete in

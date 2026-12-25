@@ -1,5 +1,8 @@
-#ifndef AENIGMA_TEST_KEYS_HH
-#define AENIGMA_TEST_KEYS_HH
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 Romulus-Emanuel Ruja <romulus.ruja@aenigma.ro>
+
+#ifndef TEST_KEYS_HH
+#define TEST_KEYS_HH
 
 // RSA keys for tests that need keys of their own (e.g. one per thread, or a passphrase that none of
 // the fixtures in TestData.hh uses). Needs OpenSSL linked into the test executable.
