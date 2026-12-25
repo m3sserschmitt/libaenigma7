@@ -3,9 +3,9 @@
 **Abstract.** This chapter lists what changed in each version of the 7.x series and how to move an
 application to the newer functions. It first states the compatibility rules of the series and gives
 an overview of the releases. It then describes each version, newest first: 7.2, which adds safer
-forms of some functions next to the existing ones; 7.1.2, which fixes the defects found by an audit
-of the library without adding functions; 7.1.1; and 7.1.0, which added the persistent master
-passphrase.
+forms of some functions next to the existing ones; 7.1.3, which fixes the arm64 build; 7.1.2, which
+fixes the defects found by an audit of the library without adding functions; 7.1.1; and 7.1.0, which
+added the persistent master passphrase.
 
 ## 11.1 Compatibility rules
 
@@ -32,9 +32,10 @@ passphrase.
 | Version | Tag | Date | Contents |
 |---|---|---|---|
 | 7.2.0 | not yet released | | New `Ex`, `Named` and getter functions, `FreeOnion`, and further fixes (Section 11.3) |
-| 7.1.2 | `v7.1.2` | 2026-12-23 | Fixes from the audit; no new functions (Section 11.4) |
-| 7.1.1 | `v7.1.1` | 2026-09-10 | Newer OpenSSL for the Android build (Section 11.5) |
-| 7.1.0 | `7.1.0` | 2026-08-18 | Persistent master passphrase (Section 11.6) |
+| 7.1.3 | `v7.1.3` | 2026-12-25 | Fixed arm64 cross-compilation; no library changes (Section 11.4) |
+| 7.1.2 | `v7.1.2` | 2026-12-23 | Fixes from the audit; no new functions (Section 11.5) |
+| 7.1.1 | `v7.1.1` | 2026-09-10 | Newer OpenSSL for the Android build (Section 11.6) |
+| 7.1.0 | `7.1.0` | 2026-08-18 | Persistent master passphrase (Section 11.7) |
 | 7.0.0 | `v7.0.0` | 2026-07-09 | First release of the series |
 | 7.0.0 beta 1 | `v7.0.0-beta1` | 2024-10-28 | Pre-release of 7.0.0 |
 
@@ -145,7 +146,7 @@ an unsigned value may now give a sign-compare warning.
 
 ### 11.3.8 Fixes
 
-These fixes are not in 7.1.2.
+These fixes are not in 7.1.2 or 7.1.3.
 
 - When `SealOnion` fails part-way, the layer it was sealing is wiped before it is freed: it still held
   the next address and the payload unencrypted, for the innermost layer the plaintext.
@@ -159,7 +160,14 @@ These fixes are not in 7.1.2.
   reported as `-1`. Before, `GetAesGcmCiphertextSize(UINT_MAX - 10)` returned `17`, and
   `GetEnvelopeSize` and `GetSignedDataSize` overflowed to negative values.
 
-## 11.4 Version 7.1.2
+## 11.4 Version 7.1.3
+
+Version 7.1.3 changes no code of the library. It fixes `toolchain-arm64.cmake`, which could not find
+the arm64 OpenSSL and keyutils libraries when cross-compiling on Debian and Ubuntu: it searched the
+multiarch directories as if they were separate system roots, and `pkg-config` returned the host's
+OpenSSL. The README now also describes the apt setup that Ubuntu needs to install arm64 packages.
+
+## 11.5 Version 7.1.2
 
 Version 7.1.2 adds no functions. It fixes the defects found by an audit of the library. The tables
 below compare it with all earlier 7.x versions, which behave the same in these respects.
@@ -203,12 +211,12 @@ looked up when the build is configured, the code is built with `-Wall -Wextra`, 
 turn on sanitizers, the test suite was rewritten, and a continuous integration workflow runs on every
 push (Chapter 13).
 
-## 11.5 Version 7.1.1
+## 11.6 Version 7.1.1
 
 Version 7.1.1 changes no code of the library. The script `build-openssl-android.sh` builds OpenSSL
 3.5.8 for the Android libraries.
 
-## 11.6 Version 7.1.0
+## 11.7 Version 7.1.0
 
 Version 7.1.0 added the persistent master passphrase and the functions to find a master passphrase
 that already exists (Chapter 8):
@@ -234,12 +242,12 @@ It also removed the macro `KERNEL_KEY_KEYRING` from `Constants.hh`. Code that us
 compiles and should pass a keyutils keyring id, such as `KEY_SPEC_THREAD_KEYRING`, instead. Compiled
 programs are not affected.
 
-## 11.7 Summary
+## 11.8 Summary
 
 All 7.x versions share the `soname` `libaenigma.so.7`, only add functions, and keep the old ones.
 Version 7.1.0 added the persistent master passphrase. Version 7.1.2 fixed the defects found by the
 audit: invalid input is rejected, secrets are wiped, exceptions never cross the interface, and the
-master passphrase belongs to a thread. Version 7.2 adds `UnsealOnionEx`, `ReadKernelKeyEx`,
-`FreeOnion`, the named master passphrase functions, `GetMasterPassphraseName`, and getters for the
-constants and the library version, which new code should use, and fixes `RunVerification`, the
-unseal functions and the size helpers.
+master passphrase belongs to a thread; 7.1.3 fixed the arm64 build. Version 7.2 adds
+`UnsealOnionEx`, `ReadKernelKeyEx`, `FreeOnion`, the named master passphrase functions,
+`GetMasterPassphraseName`, and getters for the constants and the library version, which new code
+should use, and fixes `RunVerification`, the unseal functions and the size helpers.
