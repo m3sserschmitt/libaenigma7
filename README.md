@@ -24,14 +24,27 @@ installed using:
 sudo apt-get install -y libssl-dev libkeyutils-dev gcc g++ make cmake
 ```
 
-If you intend to build for Debian/Ubuntu arm64, `libssl-dev` and `libkeyutils-dev` can
-be installed using:
+If you intend to build for Debian/Ubuntu arm64, you need the cross compiler and the arm64
+versions of `libssl-dev` and `libkeyutils-dev`. On Ubuntu, arm64 packages come from
+`ports.ubuntu.com`, not from the usual archive: first mark every existing `deb` line in
+`/etc/apt/sources.list` and `/etc/apt/sources.list.d/` as `[arch=amd64]` (for example
+`deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy main`), so that `apt update` does not
+look for arm64 packages there, then add the arm64 sources and install the packages (replace
+`jammy` with your release):
 
 ```bash
+sudo tee /etc/apt/sources.list.d/arm64-ports.list <<'LIST'
+deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports jammy main restricted universe multiverse
+deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports jammy-updates main restricted universe multiverse
+deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports jammy-security main restricted universe multiverse
+LIST
 sudo dpkg --add-architecture arm64
 sudo apt update
 sudo apt install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu make cmake libssl-dev:arm64 libkeyutils-dev:arm64
 ```
+
+On Debian, the regular archive already carries arm64 packages, so only the last three commands are
+needed. To run the arm64 tests on an amd64 machine, also install `qemu-user-static`.
 
 If you intend to build for Android, make sure to have Android SDK installed on your
 machine and export its location like this
